@@ -30,6 +30,7 @@ export const activityEventTypeEnum = pgEnum("activity_event_type", [
   "CREATED",
   "SENT",
   "PAYMENT_RECEIVED",
+  "PAYMENT_REFUNDED",
   "CREDIT_NOTE_ISSUED",
   "DUNNING_SENT",
   "VOIDED",
@@ -91,6 +92,8 @@ export const invoices = pgTable(
     amountPaidCents: bigint("amount_paid_cents", { mode: "number" }).notNull().default(0),
     publicToken: text("public_token"),
     emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    stripePaymentIntentAttempt: integer("stripe_payment_intent_attempt").notNull().default(0),
     voidReason: text("void_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -98,6 +101,7 @@ export const invoices = pgTable(
   (table) => [
     uniqueIndex("invoices_invoice_number_unique").on(table.invoiceNumber),
     uniqueIndex("invoices_public_token_unique").on(table.publicToken),
+    uniqueIndex("invoices_stripe_payment_intent_id_unique").on(table.stripePaymentIntentId),
     index("invoices_client_id_idx").on(table.clientId),
     index("invoices_status_due_date_idx").on(table.status, table.dueDate),
     check("invoices_subtotal_nonnegative", sql`${table.subtotalCents} >= 0`),
@@ -105,6 +109,7 @@ export const invoices = pgTable(
     check("invoices_discount_nonnegative", sql`${table.discountCents} >= 0`),
     check("invoices_total_nonnegative", sql`${table.totalCents} >= 0`),
     check("invoices_amount_paid_nonnegative", sql`${table.amountPaidCents} >= 0`),
+    check("invoices_stripe_payment_intent_attempt_nonnegative", sql`${table.stripePaymentIntentAttempt} >= 0`),
   ],
 );
 
@@ -139,13 +144,17 @@ export const payments = pgTable(
       .references(() => invoices.id, { onDelete: "restrict" }),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
     amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    refundedCents: bigint("refunded_cents", { mode: "number" }).notNull().default(0),
     method: paymentMethodEnum("method").notNull(),
     paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
+    receiptEmailSentAt: timestamp("receipt_email_sent_at", { withTimezone: true }),
   },
   (table) => [
     uniqueIndex("payments_stripe_payment_intent_id_unique").on(table.stripePaymentIntentId),
     index("payments_invoice_id_idx").on(table.invoiceId),
     check("payments_amount_positive", sql`${table.amountCents} > 0`),
+    check("payments_refunded_nonnegative", sql`${table.refundedCents} >= 0`),
+    check("payments_refunded_lte_amount", sql`${table.refundedCents} <= ${table.amountCents}`),
   ],
 );
 

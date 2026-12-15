@@ -5,11 +5,11 @@ import type { Client } from "@/db/schema";
 
 let stripeClient: Stripe | undefined;
 
-function getStripeClient() {
+export function getStripeClient() {
   const secretKey = process.env.STRIPE_SECRET_KEY;
 
   if (!secretKey) {
-    throw new Error("STRIPE_SECRET_KEY is required to synchronize clients with Stripe.");
+    throw new Error("STRIPE_SECRET_KEY is required for Stripe operations.");
   }
 
   stripeClient ??= new Stripe(secretKey);

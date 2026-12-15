@@ -17,7 +17,10 @@ import {
 type Details = NonNullable<Awaited<ReturnType<typeof getInvoiceDetails>>>;
 type Workspace = NonNullable<Details["workspace"]>;
 
-export type InvoicePdfDetails = Omit<Details, "workspace"> & { workspace: Workspace };
+export type InvoicePdfDetails = Pick<
+  Details,
+  "invoice" | "client" | "items" | "credits" | "creditTotalCents" | "balanceDueCents"
+> & { workspace: Workspace };
 
 const styles = StyleSheet.create({
   page: {

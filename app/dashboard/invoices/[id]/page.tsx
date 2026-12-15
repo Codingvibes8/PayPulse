@@ -27,6 +27,7 @@ function activityLabel(eventType: (typeof activityEventTypeEnum.enumValues)[numb
     CREATED: "Invoice created",
     SENT: "Invoice finalized",
     PAYMENT_RECEIVED: "Payment received",
+    PAYMENT_REFUNDED: "Payment refunded",
     CREDIT_NOTE_ISSUED: "Credit note issued",
     DUNNING_SENT: "Payment reminder sent",
     VOIDED: "Invoice voided",

@@ -61,3 +61,46 @@ export async function getInvoiceDetails(invoiceId: string) {
     creditableCents: Math.max(0, joined.invoice.totalCents - creditTotalCents),
   };
 }
+
+export async function getPublicInvoiceDetails(publicToken: string) {
+  const [joined] = await db
+    .select({
+      invoice: invoices,
+      client: clients,
+      workspace: workspaceSettings,
+    })
+    .from(invoices)
+    .innerJoin(clients, eq(invoices.clientId, clients.id))
+    .leftJoin(workspaceSettings, eq(workspaceSettings.id, 1))
+    .where(eq(invoices.publicToken, publicToken))
+    .limit(1);
+
+  if (!joined || joined.invoice.status === "DRAFT" || joined.invoice.status === "VOID") {
+    return null;
+  }
+
+  const [items, credits] = await Promise.all([
+    db
+      .select()
+      .from(invoiceItems)
+      .where(eq(invoiceItems.invoiceId, joined.invoice.id))
+      .orderBy(asc(invoiceItems.position)),
+    db
+      .select()
+      .from(creditNotes)
+      .where(eq(creditNotes.invoiceId, joined.invoice.id))
+      .orderBy(desc(creditNotes.createdAt)),
+  ]);
+  const creditTotalCents = credits.reduce((total, credit) => total + credit.amountCents, 0);
+
+  return {
+    ...joined,
+    items,
+    credits,
+    creditTotalCents,
+    balanceDueCents: Math.max(
+      0,
+      joined.invoice.totalCents - joined.invoice.amountPaidCents - creditTotalCents,
+    ),
+  };
+}
