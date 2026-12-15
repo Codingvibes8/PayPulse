@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f9faf6;
+  --foreground: #1a1c1a;
+  --card: #ffffff;
+  --card-foreground: #1a1c1a;
+  --popover: #ffffff;
+  --popover-foreground: #1a1c1a;
+  --primary: #293711;
+  --primary-foreground: #ffffff;
+  --secondary: #edeeea;
+  --secondary-foreground: #1a1c1a;
+  --muted: #f3f4f0;
+  --muted-foreground: #45483e;
+  --accent: #e2e4d6;
+  --accent-foreground: #293711;
+  --destructive: #ba1a1a;
+  --destructive-foreground: #ffffff;
+  --border: #c6c8ba;
+  --input: #c6c8ba;
+  --ring: #3f4e26;
+  --chart-1: #293711;
+  --chart-2: #3f4e26;
+  --chart-3: #a73918;
+  --chart-4: #8a5a00;
+  --chart-5: #1f5e3b;
+  --radius: 0.625rem;
+  --success: #1f5e3b;
+  --warning: #8a5a00;
+  --error: #ba1a1a;
+  --overdue: #a73918;
+  --surface-dim: #d9dad7;
+  --surface-container-low: #f3f4f0;
+  --surface-container: #edeeea;
+  --surface-container-high: #e7e9e5;
+  --surface-container-highest: #e2e3df;
+  --outline: #76786d;
+  --outline-variant: #c6c8ba;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-overdue: var(--overdue);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --font-sans: var(--font-work-sans-local);
+  --font-display: var(--font-outfit-local);
+  --font-mono: var(--font-space-mono-local);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #111412;
+  --foreground: #e2e3df;
+  --card: #1a1c1a;
+  --card-foreground: #e2e3df;
+  --popover: #1a1c1a;
+  --popover-foreground: #e2e3df;
+  --primary: #bbcd9a;
+  --primary-foreground: #27350f;
+  --secondary: #282b28;
+  --secondary-foreground: #e2e3df;
+  --muted: #1a1c1a;
+  --muted-foreground: #c6c8ba;
+  --accent: #45483e;
+  --accent-foreground: #e2e3df;
+  --destructive: #ffb4ab;
+  --destructive-foreground: #690005;
+  --border: #45483e;
+  --input: #45483e;
+  --ring: #bbcd9a;
+  --chart-1: #bbcd9a;
+  --chart-2: #ffb5a0;
+  --chart-3: #e6b9db;
+  --chart-4: #f4c57c;
+  --chart-5: #8ed3a8;
+  --success: #8ed3a8;
+  --warning: #f4c57c;
+  --error: #ffb4ab;
+  --overdue: #ffb5a0;
+  --surface-dim: #111412;
+  --surface-container-low: #1a1c1a;
+  --surface-container: #1e201e;
+  --surface-container-high: #282b28;
+  --surface-container-highest: #333533;
+  --outline: #8f9286;
+  --outline-variant: #45483e;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-work-sans-local), Arial, Helvetica, sans-serif;
+}
