@@ -81,6 +81,7 @@ export const invoices = pgTable(
     status: invoiceStatusEnum("status").notNull().default("DRAFT"),
     issueDate: date("issue_date").notNull(),
     dueDate: date("due_date").notNull(),
+    currency: text("currency").notNull().default("USD"),
     poNumber: text("po_number"),
     notes: text("notes"),
     subtotalCents: bigint("subtotal_cents", { mode: "number" }).notNull().default(0),
@@ -89,6 +90,7 @@ export const invoices = pgTable(
     totalCents: bigint("total_cents", { mode: "number" }).notNull().default(0),
     amountPaidCents: bigint("amount_paid_cents", { mode: "number" }).notNull().default(0),
     publicToken: text("public_token"),
+    emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
     voidReason: text("void_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -113,13 +115,15 @@ export const invoiceItems = pgTable(
     invoiceId: uuid("invoice_id")
       .notNull()
       .references(() => invoices.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
     description: text("description").notNull(),
-    quantity: numeric("quantity", { precision: 12, scale: 3, mode: "number" }).notNull(),
+    quantity: numeric("quantity", { precision: 12, scale: 3, mode: "string" }).notNull(),
     unitPriceCents: bigint("unit_price_cents", { mode: "number" }).notNull(),
     taxRateBps: integer("tax_rate_bps").notNull().default(0),
   },
   (table) => [
-    index("invoice_items_invoice_id_idx").on(table.invoiceId),
+    index("invoice_items_invoice_id_position_idx").on(table.invoiceId, table.position),
+    check("invoice_items_position_nonnegative", sql`${table.position} >= 0`),
     check("invoice_items_quantity_positive", sql`${table.quantity} > 0`),
     check("invoice_items_unit_price_nonnegative", sql`${table.unitPriceCents} >= 0`),
     check("invoice_items_tax_rate_nonnegative", sql`${table.taxRateBps} >= 0`),
@@ -187,5 +191,9 @@ export const stripeEvents = pgTable("stripe_events", {
 
 export type Client = typeof clients.$inferSelect;
 export type NewClient = typeof clients.$inferInsert;
+export type Invoice = typeof invoices.$inferSelect;
+export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type CreditNote = typeof creditNotes.$inferSelect;
+export type ActivityLog = typeof activityLogs.$inferSelect;
 export type WorkspaceSettings = typeof workspaceSettings.$inferSelect;
 export type NewWorkspaceSettings = typeof workspaceSettings.$inferInsert;
