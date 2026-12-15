@@ -18,14 +18,21 @@ export async function requireDashboardAccess() {
   const client = await clerkClient();
   const user = await client.users.getUser(userId);
   const primaryEmail = user.primaryEmailAddress;
+  const role = user.publicMetadata.role;
 
   if (
     !primaryEmail ||
     primaryEmail.verification?.status !== "verified" ||
-    !allowedEmails.has(primaryEmail.emailAddress.toLowerCase())
+    !allowedEmails.has(primaryEmail.emailAddress.toLowerCase()) ||
+    (role !== undefined && role !== "admin" && role !== "viewer")
   ) {
     redirect("/access-restricted");
   }
 
   return user;
+}
+
+export async function canManageDashboard() {
+  const user = await requireDashboardAccess();
+  return user.publicMetadata.role !== "viewer";
 }

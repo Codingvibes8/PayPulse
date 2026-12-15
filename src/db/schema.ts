@@ -25,6 +25,7 @@ export const invoiceStatusEnum = pgEnum("invoice_status", [
   "VOID",
 ]);
 export const paymentMethodEnum = pgEnum("payment_method", ["CARD", "ACH", "MANUAL"]);
+export const stripeSyncStatusEnum = pgEnum("stripe_sync_status", ["PENDING", "SYNCED"]);
 export const activityEventTypeEnum = pgEnum("activity_event_type", [
   "CREATED",
   "SENT",
@@ -59,6 +60,7 @@ export const clients = pgTable(
     billingAddress: text("billing_address"),
     taxId: text("tax_id"),
     stripeCustomerId: text("stripe_customer_id"),
+    stripeSyncStatus: stripeSyncStatusEnum("stripe_sync_status").notNull().default("PENDING"),
     paymentTerms: paymentTermsEnum("payment_terms").notNull().default("NET_30"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -182,3 +184,8 @@ export const stripeEvents = pgTable("stripe_events", {
   type: text("type").notNull(),
   processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export type Client = typeof clients.$inferSelect;
+export type NewClient = typeof clients.$inferInsert;
+export type WorkspaceSettings = typeof workspaceSettings.$inferSelect;
+export type NewWorkspaceSettings = typeof workspaceSettings.$inferInsert;
