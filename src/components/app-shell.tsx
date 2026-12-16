@@ -98,8 +98,15 @@ export function AppShell({
         setPaletteOpen((open) => !open);
       }
     }
+    function handleOpenPalette() {
+      setPaletteOpen(true);
+    }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("paypulse:open-palette", handleOpenPalette);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("paypulse:open-palette", handleOpenPalette);
+    };
   }, []);
 
   const openPalette = useCallback(() => setPaletteOpen(true), []);
