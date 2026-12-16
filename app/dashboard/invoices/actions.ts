@@ -22,6 +22,7 @@ import {
   type InvoiceLineInput,
 } from "@/lib/invoice-calculations";
 import { sendInvoiceEmail } from "@/lib/invoice-email";
+import { InvoiceReminderError, sendManualInvoiceReminder } from "@/lib/invoice-reminders";
 
 const optionalText = (maxLength: number) =>
   z.preprocess(
@@ -524,5 +525,142 @@ export async function createCreditNoteAction(
     status: "success",
     message: "Credit note issued and recorded in the invoice activity timeline.",
     invoiceId: creditNoteId,
+  };
+}
+
+export async function sendInvoiceReminderAction(
+  _previousState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await requireDashboardAccess();
+
+  if (user.publicMetadata.role === "viewer") {
+    return { status: "error", message: "Your account has read-only access." };
+  }
+
+  const parsedId = invoiceIdSchema.safeParse(formData.get("invoiceId"));
+
+  if (!parsedId.success) {
+    return { status: "error", message: "The invoice ID is invalid. Refresh and try again." };
+  }
+
+  try {
+    const result = await sendManualInvoiceReminder(parsedId.data, actorEmail(user));
+    revalidatePath(`/dashboard/invoices/${parsedId.data}`);
+    revalidatePath("/dashboard/invoices");
+    return {
+      status: result.outcome === "sent" ? "success" : "warning",
+      message: result.message,
+      invoiceId: parsedId.data,
+    };
+  } catch (error) {
+    if (error instanceof InvoiceReminderError) {
+      return { status: "error", message: error.message };
+    }
+
+    console.error(
+      "Manual payment reminder failed.",
+      error instanceof Error ? error.message : "Unknown email or database error.",
+    );
+    revalidatePath(`/dashboard/invoices/${parsedId.data}`);
+    return {
+      status: "warning",
+      message: "The payment reminder could not be delivered. Check email settings and try again.",
+      invoiceId: parsedId.data,
+    };
+  }
+}
+
+export type BulkReminderResult = {
+  status: "success" | "warning" | "error";
+  message: string;
+  sent: number;
+  skipped: number;
+  failed: number;
+};
+
+export async function sendBulkInvoiceRemindersAction(
+  invoiceIds: string[],
+): Promise<BulkReminderResult> {
+  const user = await requireDashboardAccess();
+
+  if (user.publicMetadata.role === "viewer") {
+    return {
+      status: "error",
+      message: "Your account has read-only access.",
+      sent: 0,
+      skipped: 0,
+      failed: 0,
+    };
+  }
+
+  const parsedIds = z
+    .array(invoiceIdSchema)
+    .min(1, "Select at least one invoice.")
+    .max(50, "Select up to 50 invoices at a time.")
+    .safeParse(Array.from(new Set(invoiceIds)));
+
+  if (!parsedIds.success) {
+    return {
+      status: "error",
+      message: firstIssue(parsedIds.error, "Select between 1 and 50 invoices."),
+      sent: 0,
+      skipped: 0,
+      failed: 0,
+    };
+  }
+
+  const actor = actorEmail(user);
+  let sent = 0;
+  let skipped = 0;
+  let failed = 0;
+  let lastError: string | null = null;
+
+  for (const invoiceId of parsedIds.data) {
+    try {
+      const result = await sendManualInvoiceReminder(invoiceId, actor);
+      if (result.outcome === "sent") {
+        sent += 1;
+      } else {
+        skipped += 1;
+      }
+    } catch (error) {
+      failed += 1;
+      lastError =
+        error instanceof InvoiceReminderError
+          ? error.message
+          : "The reminder email could not be delivered.";
+      if (!(error instanceof InvoiceReminderError)) {
+        console.error(
+          "Bulk payment reminder failed.",
+          error instanceof Error ? error.message : "Unknown email or database error.",
+        );
+      }
+    }
+  }
+
+  revalidatePath("/dashboard/invoices");
+  revalidatePath("/dashboard");
+
+  if (sent === 0 && failed > 0) {
+    return {
+      status: "error",
+      message: lastError ?? "No reminders were sent.",
+      sent,
+      skipped,
+      failed,
+    };
+  }
+
+  const parts = [`${sent} reminder${sent === 1 ? "" : "s"} sent`];
+  if (skipped > 0) parts.push(`${skipped} skipped`);
+  if (failed > 0) parts.push(`${failed} failed`);
+
+  return {
+    status: failed > 0 ? "warning" : "success",
+    message: `${parts.join(", ")}.`,
+    sent,
+    skipped,
+    failed,
   };
 }

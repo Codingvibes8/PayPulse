@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { and, eq, inArray, lt } from "drizzle-orm";
+import { connection } from "next/server";
 import { db } from "@/db";
 import { activityLogs, clients, creditNotes, invoices, workspaceSettings } from "@/db/schema";
 import {
@@ -24,6 +25,7 @@ function isAuthorized(request: Request, secret: string): boolean {
 }
 
 export async function GET(request: Request) {
+  await connection();
   const secret = process.env.CRON_SECRET;
 
   if (!secret) {
