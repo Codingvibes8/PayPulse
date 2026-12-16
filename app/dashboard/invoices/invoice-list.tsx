@@ -282,6 +282,15 @@ export function InvoiceList({
       </header>
 
       <main className="flex flex-col gap-lg p-lg lg:p-2xl">
+        {canManage ? (
+          <Button asChild className="h-11 w-full lg:hidden">
+            <Link href="/dashboard/invoices/new">
+              <Plus aria-hidden="true" className="size-4" />
+              Create invoice
+            </Link>
+          </Button>
+        ) : null}
+
         <div className="flex flex-col gap-md lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div
             className="inline-flex w-fit flex-wrap items-center gap-xs rounded border border-border bg-surface p-xs"
@@ -336,7 +345,7 @@ export function InvoiceList({
                 setClientFilter(event.target.value);
                 setPage(1);
               }}
-              className="h-10 rounded border border-border bg-surface px-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-10 w-full rounded border border-border bg-surface px-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-auto"
             >
               <option value="all">All clients</option>
               {clients.map((client) => (
@@ -352,7 +361,7 @@ export function InvoiceList({
                 setDateRange(event.target.value as DateRangeKey);
                 setPage(1);
               }}
-              className="h-10 rounded border border-border bg-surface px-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-10 w-full rounded border border-border bg-surface px-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-auto"
             >
               {(Object.keys(DATE_RANGE_LABELS) as DateRangeKey[]).map((range) => (
                 <option key={range} value={range}>
@@ -465,7 +474,7 @@ export function InvoiceList({
           </section>
         ) : (
           <div className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[1080px] border-collapse text-left">
                 <thead className="border-b border-border bg-surface-secondary">
                   <tr>
@@ -715,6 +724,98 @@ export function InvoiceList({
                   })}
                 </tbody>
               </table>
+            </div>
+
+            <div className="divide-y divide-border md:hidden">
+              {visibleRows.map((row) => {
+                const isSelected = selected.has(row.id);
+                const isVoid = row.status === "VOID";
+                const isOverdue = row.status === "OVERDUE";
+                return (
+                  <article
+                    key={row.id}
+                    className={cn(
+                      "flex flex-col gap-sm p-lg transition-colors duration-state-change",
+                      isSelected && "bg-primary-tint/30",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-md">
+                      <Link
+                        href={`/dashboard/invoices/${row.id}`}
+                        className={cn(
+                          "font-mono text-mono-md tabular-nums",
+                          isVoid
+                            ? "text-on-surface-muted line-through"
+                            : "text-on-surface",
+                        )}
+                      >
+                        {row.invoiceNumber}
+                      </Link>
+                      <InvoiceStatusBadge status={row.status} />
+                    </div>
+                    <div className="flex items-baseline justify-between gap-md">
+                      <Link
+                        href={`/dashboard/clients?client=${row.clientId}`}
+                        className={cn(
+                          "min-w-0 truncate font-body text-body-md",
+                          isVoid ? "text-on-surface-muted" : "text-on-surface-secondary",
+                        )}
+                      >
+                        {row.clientName}
+                      </Link>
+                      <span
+                        className={cn(
+                          "shrink-0 font-mono text-mono-md tabular-nums",
+                          isVoid
+                            ? "text-on-surface-muted"
+                            : isOverdue && row.balanceDueCents > 0
+                              ? "text-overdue"
+                              : "text-on-surface",
+                        )}
+                      >
+                        {formatCurrency(row.balanceDueCents, row.currency)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-md">
+                      <p
+                        className={cn(
+                          "font-body text-body-sm",
+                          isOverdue ? "text-overdue" : "text-on-surface-muted",
+                        )}
+                      >
+                        {row.amountPaidCents > 0 &&
+                        row.status !== "PAID" &&
+                        !isVoid
+                          ? `${formatCurrency(row.amountPaidCents, row.currency)} paid · `
+                          : ""}
+                        Due {formatDate(row.dueDate)}
+                      </p>
+                      <div className="flex items-center gap-sm">
+                        {isRemindable(row) && canManage ? (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => runReminders([row.id], false)}
+                            aria-label={`Send reminder for ${row.invoiceNumber}`}
+                            className="inline-flex size-9 items-center justify-center rounded border border-border bg-surface text-on-surface-secondary transition-colors duration-state-change hover:bg-surface-secondary disabled:opacity-50"
+                          >
+                            <BellRing aria-hidden="true" className="size-4" />
+                          </button>
+                        ) : null}
+                        <label className="flex size-9 cursor-pointer items-center justify-center rounded border border-border bg-surface">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${row.invoiceNumber}`}
+                            checked={isSelected}
+                            onChange={() => toggleRow(row.id)}
+                            className="size-4 cursor-pointer rounded-sm border-border-strong accent-primary"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
             <footer className="flex flex-wrap items-center justify-between gap-md border-t border-border bg-surface px-lg py-md">

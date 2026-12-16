@@ -145,7 +145,7 @@ export function ClientDirectory({
           </form>
 
           <div className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[680px] border-collapse text-left">
                 <thead className="border-b border-border bg-surface-secondary">
                   <tr>
@@ -239,6 +239,69 @@ export function ClientDirectory({
                   ) : null}
                 </tbody>
               </table>
+            </div>
+
+            <div className="divide-y divide-border md:hidden">
+              {clients.map((client) => {
+                const active = selected?.id === client.id;
+                return (
+                  <button
+                    key={client.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedId(client.id)}
+                    className={cn(
+                      "flex w-full flex-col gap-sm p-lg text-left transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
+                      active ? "bg-primary-tint/30" : "active:bg-surface-secondary",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-md">
+                      <span className="flex min-w-0 flex-wrap items-center gap-sm">
+                        <span className="font-title text-title-sm text-on-surface">
+                          {client.name}
+                        </span>
+                        {client.isDemo ? (
+                          <span className="rounded-pill bg-draft-tint px-sm py-xs font-label text-label-xs uppercase text-on-draft-tint">
+                            Sample
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 rounded-pill bg-surface-secondary px-sm py-xs font-label text-label-sm text-on-surface-secondary">
+                        {paymentTermLabels[client.paymentTerms]}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-md">
+                      <span className="min-w-0 truncate font-body text-body-sm text-on-surface-muted">
+                        {client.contactName || "No contact on file"}
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 font-mono text-mono-md tabular-nums",
+                          client.hasOverdue ? "text-overdue" : "text-on-surface",
+                        )}
+                      >
+                        {client.outstandingDisplay}
+                      </span>
+                    </div>
+                    <p className="font-body text-body-sm text-on-surface-muted">
+                      Last invoice{" "}
+                      <span className="font-mono text-mono-sm">
+                        {client.lastInvoiceLabel}
+                      </span>
+                    </p>
+                  </button>
+                );
+              })}
+              {clients.length === 0 ? (
+                <div className="px-lg py-14 text-center">
+                  <p className="font-title text-title-sm text-on-surface">No clients found</p>
+                  <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                    {isFiltered
+                      ? "Try changing the search or payment-terms filter."
+                      : "Add your first client to start building your directory."}
+                  </p>
+                </div>
+              ) : null}
             </div>
           </div>
         </section>

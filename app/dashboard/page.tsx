@@ -89,7 +89,10 @@ function MetricValues({
           key={currency}
           className={
             index === 0
-              ? `font-headline tabular-nums ${valueClassName ?? "text-display-lg-mobile text-on-surface lg:text-display-lg"}`
+              ? `tabular-nums ${
+                  valueClassName ??
+                  "font-headline text-display-lg-mobile text-on-surface lg:text-display-lg"
+                }`
               : "font-mono text-mono-md tabular-nums text-on-surface-secondary"
           }
         >
@@ -261,6 +264,7 @@ export default async function DashboardPage() {
         issueDate: invoices.issueDate,
         dueDate: invoices.dueDate,
         totalCents: invoices.totalCents,
+        amountPaidCents: invoices.amountPaidCents,
         currency: invoices.currency,
       })
       .from(invoices)
@@ -350,8 +354,8 @@ export default async function DashboardPage() {
       <main className="flex flex-col gap-lg p-lg lg:gap-2xl lg:p-2xl">
         <MobileOverviewActions />
 
-        <section aria-label="Key receivables metrics" className="grid grid-cols-1 gap-md sm:grid-cols-2 lg:gap-lg xl:grid-cols-4">
-          <article className="flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-lg lg:p-xl">
+        <section aria-label="Key receivables metrics" className="grid grid-cols-2 gap-md lg:grid-cols-4 lg:gap-lg">
+          <article className="col-span-2 flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-lg lg:col-span-1 lg:p-xl">
             <header className="flex items-center justify-between gap-md">
               <h2 className="font-label text-label-md text-on-surface-muted">
                 Total outstanding AR
@@ -364,48 +368,51 @@ export default async function DashboardPage() {
             </p>
           </article>
 
-          <article className="flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-lg lg:p-xl">
-            <header className="flex items-center justify-between gap-md">
-              <h2 className="font-label text-label-md text-on-surface-muted">
+          <article className="flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-md sm:p-lg lg:p-xl">
+            <header className="flex items-center justify-between gap-sm">
+              <h2 className="font-label text-label-sm text-on-surface-muted lg:text-label-md">
                 Overdue balance
               </h2>
               <Clock aria-hidden="true" className="size-4 shrink-0 text-overdue" />
             </header>
             <MetricValues
               values={overdueValues}
-              valueClassName="font-headline tabular-nums text-display-lg-mobile text-overdue lg:text-display-lg"
+              valueClassName="font-mono text-mono-lg text-overdue lg:font-headline lg:text-display-lg"
             />
             <div className="flex flex-wrap items-center gap-xs">
               <span className="font-label text-label-sm text-overdue">
                 {overdueCount} invoice{overdueCount === 1 ? "" : "s"}
               </span>
-              <span className="font-body text-body-sm text-on-surface-muted">
+              <span className="hidden font-body text-body-sm text-on-surface-muted sm:inline">
                 past due date
               </span>
             </div>
           </article>
 
-          <article className="flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-lg lg:p-xl">
-            <header className="flex items-center justify-between gap-md">
-              <h2 className="font-label text-label-md text-on-surface-muted">
+          <article className="flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-md sm:p-lg lg:p-xl">
+            <header className="flex items-center justify-between gap-sm">
+              <h2 className="font-label text-label-sm text-on-surface-muted lg:text-label-md">
                 Collected this month
               </h2>
               <Banknote aria-hidden="true" className="size-4 shrink-0 text-success" />
             </header>
-            <MetricValues values={collectedValues} />
-            <p className="font-body text-body-sm text-on-surface-muted">
+            <MetricValues
+              values={collectedValues}
+              valueClassName="font-mono text-mono-lg text-on-surface lg:font-headline lg:text-display-lg"
+            />
+            <p className="hidden font-body text-body-sm text-on-surface-muted sm:block">
               Payments received less refunds recorded this month
             </p>
           </article>
 
-          <article className="flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-lg lg:p-xl">
-            <header className="flex items-center justify-between gap-md">
-              <h2 className="font-label text-label-md text-on-surface-muted">
+          <article className="col-span-2 flex h-full flex-col justify-between gap-sm rounded-lg border border-border bg-surface p-md sm:p-lg lg:col-span-1 lg:p-xl">
+            <header className="flex items-center justify-between gap-sm">
+              <h2 className="font-label text-label-sm text-on-surface-muted lg:text-label-md">
                 Average days to pay
               </h2>
               <Gauge aria-hidden="true" className="size-4 shrink-0 text-on-surface-muted" />
             </header>
-            <p className="font-headline text-display-lg-mobile tabular-nums text-on-surface lg:text-display-lg">
+            <p className="font-mono text-mono-lg tabular-nums text-on-surface lg:font-headline lg:text-display-lg">
               {averageDays}
               {data.averageDaysToPay !== null ? (
                 <span className="ml-1 font-body text-body-lg font-normal text-on-surface-muted">
@@ -433,7 +440,71 @@ export default async function DashboardPage() {
         </section>
 
         <div className="grid grid-cols-1 items-start gap-lg lg:gap-2xl xl:grid-cols-12">
-          <section className="overflow-hidden rounded-lg border border-border bg-surface xl:col-span-7">
+          <section className="flex flex-col gap-md md:hidden" aria-label="Recent invoices">
+            <div className="flex items-center justify-between gap-md">
+              <h2 className="font-title text-title-md text-on-surface">Recent invoices</h2>
+              <Link
+                href="/dashboard/invoices"
+                className="font-label text-label-sm text-primary transition-colors duration-state-change hover:text-primary-hover"
+              >
+                View all
+              </Link>
+            </div>
+            {recentInvoices.length === 0 ? (
+              <div className="rounded-lg border border-border bg-surface p-lg text-center">
+                <p className="font-title text-title-sm text-on-surface">No invoices yet</p>
+                <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                  Create your first invoice to start tracking receivables.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-md">
+                {recentInvoices.map((invoice) => (
+                  <Link
+                    key={invoice.id}
+                    href={`/dashboard/invoices/${invoice.id}`}
+                    className="flex flex-col gap-sm rounded-lg border border-border bg-surface p-lg transition-colors duration-state-change active:bg-surface-secondary"
+                  >
+                    <div className="flex items-center justify-between gap-md">
+                      <span className="font-mono text-mono-md text-on-surface">
+                        {invoice.invoiceNumber}
+                      </span>
+                      <InvoiceStatusBadge status={invoice.status} />
+                    </div>
+                    <div className="flex items-baseline justify-between gap-md">
+                      <span className="min-w-0 truncate font-body text-body-md text-on-surface-secondary">
+                        {invoice.clientName}
+                      </span>
+                      <span
+                        className={`shrink-0 font-mono text-mono-md tabular-nums ${
+                          invoice.status === "OVERDUE" ? "text-overdue" : "text-on-surface"
+                        }`}
+                      >
+                        {formatCurrency(invoice.totalCents, invoice.currency)}
+                      </span>
+                    </div>
+                    <p
+                      className={`font-body text-body-sm ${
+                        invoice.status === "OVERDUE"
+                          ? "text-overdue"
+                          : "text-on-surface-muted"
+                      }`}
+                    >
+                      {invoice.amountPaidCents > 0 &&
+                      invoice.status !== "PAID" &&
+                      invoice.status !== "VOID"
+                        ? `${formatCurrency(invoice.amountPaidCents, invoice.currency)} paid · `
+                        : ""}
+                      Due {formatShortDate(invoice.dueDate)},{" "}
+                      {invoice.dueDate.slice(0, 4)}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="hidden overflow-hidden rounded-lg border border-border bg-surface md:block xl:col-span-7">
             <header className="flex items-center justify-between gap-md border-b border-border px-lg py-lg lg:px-xl">
               <h2 className="font-headline text-headline-sm text-on-surface">
                 Recent invoices
@@ -528,44 +599,6 @@ export default async function DashboardPage() {
                   </table>
                 </div>
 
-                <div className="divide-y divide-border md:hidden">
-                  {recentInvoices.map((invoice) => (
-                    <Link
-                      key={invoice.id}
-                      href={`/dashboard/invoices/${invoice.id}`}
-                      className="flex flex-col gap-sm p-lg transition-colors duration-state-change hover:bg-surface-secondary"
-                    >
-                      <div className="flex items-center justify-between gap-md">
-                        <span className="font-mono text-mono-md text-on-surface">
-                          {invoice.invoiceNumber}
-                        </span>
-                        <InvoiceStatusBadge status={invoice.status} />
-                      </div>
-                      <div className="flex items-baseline justify-between gap-md">
-                        <span className="font-body text-body-md text-on-surface-secondary">
-                          {invoice.clientName}
-                        </span>
-                        <span
-                          className={`font-mono text-mono-md tabular-nums ${
-                            invoice.status === "OVERDUE" ? "text-overdue" : "text-on-surface"
-                          }`}
-                        >
-                          {formatCurrency(invoice.totalCents, invoice.currency)}
-                        </span>
-                      </div>
-                      <p
-                        className={`font-body text-body-sm ${
-                          invoice.status === "OVERDUE"
-                            ? "text-overdue"
-                            : "text-on-surface-muted"
-                        }`}
-                      >
-                        Due {formatShortDate(invoice.dueDate)},{" "}
-                        {invoice.dueDate.slice(0, 4)}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
               </>
             )}
           </section>

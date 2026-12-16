@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Outfit, Space_Mono, Work_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
+const workSans = Work_Sans({
+  variable: "--font-work-sans",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const spaceMono = Space_Mono({
+  variable: "--font-space-mono",
+  weight: "400",
   subsets: ["latin"],
   display: "swap",
 });
@@ -25,26 +32,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <ClerkProvider
       appearance={{
         variables: {
-          colorPrimary: "#4f46e5",
+          colorPrimary: "#293711",
           colorPrimaryForeground: "#ffffff",
-          colorForeground: "#111827",
-          colorMutedForeground: "#64748b",
-          colorMuted: "#f1f5f9",
+          colorForeground: "#1a1c1a",
+          colorMutedForeground: "#76786d",
+          colorMuted: "#f3f4f0",
           colorBackground: "#ffffff",
           colorInput: "#ffffff",
-          colorInputForeground: "#111827",
-          colorNeutral: "#111827",
-          colorDanger: "#dc2626",
-          colorRing: "#4f46e5",
+          colorInputForeground: "#1a1c1a",
+          colorNeutral: "#1a1c1a",
+          colorDanger: "#ba1a1a",
+          colorRing: "#3f4e26",
           borderRadius: "8px",
-          fontFamily: "var(--font-inter), ui-sans-serif, system-ui, sans-serif",
+          fontFamily: "var(--font-work-sans), ui-sans-serif, system-ui, sans-serif",
         },
       }}
     >
-      <html
-        lang="en"
-        className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
-      >
+      <html lang="en" className={`${outfit.variable} ${workSans.variable} ${spaceMono.variable} h-full antialiased`}>
         <body className="flex min-h-full flex-col bg-background text-foreground">
           {children}
         </body>
