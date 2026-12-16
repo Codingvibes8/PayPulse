@@ -226,6 +226,21 @@
   --spacing-3xl: 32px;
   --spacing-sidebar: 240px;
 
+  /* Explicit max-width scale: Tailwind resolves max-w-* against --spacing-*
+     before --container-*, so the custom md/sm/lg/xl spacing tokens would
+     otherwise shrink max-w-md to 12px. --max-width-* takes first priority. */
+  --max-width-xs: 20rem;
+  --max-width-sm: 24rem;
+  --max-width-md: 28rem;
+  --max-width-lg: 32rem;
+  --max-width-xl: 36rem;
+  --max-width-2xl: 42rem;
+  --max-width-3xl: 48rem;
+  --max-width-4xl: 56rem;
+  --max-width-5xl: 64rem;
+  --max-width-6xl: 72rem;
+  --max-width-7xl: 80rem;
+
   --ease-state-change: cubic-bezier(0.2, 0, 0, 1);
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);

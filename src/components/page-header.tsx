@@ -10,8 +10,8 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
-      <div className="flex min-w-0 items-center gap-md">
+    <header className="sticky top-0 z-20 hidden min-h-16 items-center justify-between gap-lg border-b border-border bg-surface px-lg py-md xl:px-2xl lg:flex">
+      <div className="flex min-w-0 flex-1 items-center gap-md">
         <h1 className="truncate font-headline text-headline-md text-on-surface">{title}</h1>
         {subtitle ? (
           <>
@@ -22,7 +22,11 @@ export function PageHeader({
           </>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-md">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-sm lg:gap-md">
+          {actions}
+        </div>
+      ) : null}
     </header>
   );
 }

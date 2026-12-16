@@ -22,7 +22,7 @@ async function RestrictedMessage() {
       {email ? (
         <>
           You are signed in as{" "}
-          <span className="font-mono text-mono-sm text-on-surface">{email}</span>, which
+          <span className="break-all font-mono text-mono-sm text-on-surface">{email}</span>, which
           is not on the authorized administrator allowlist for this workspace.
         </>
       ) : (
@@ -34,8 +34,8 @@ async function RestrictedMessage() {
 
 export default function AccessRestrictedPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
-      <section className="w-full max-w-md rounded-lg border border-border bg-surface p-3xl">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-10 sm:px-6 sm:py-12">
+      <section className="w-full min-w-0 max-w-md rounded-lg border border-border bg-surface p-xl sm:p-3xl">
         <div className="mb-xl flex size-11 items-center justify-center rounded border border-danger/20 bg-danger-tint text-danger">
           <Lock aria-hidden="true" className="size-5" />
         </div>

@@ -118,9 +118,9 @@ export function AppShell({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between">
+    <div className="flex h-full min-h-0 flex-col justify-between overflow-y-auto">
       <div>
-        <div className="flex items-center justify-between border-b border-border px-lg py-lg">
+        <div className="flex items-center justify-between border-b border-border py-lg pl-lg pr-12 lg:pr-lg">
           <Link href="/dashboard" className="flex min-w-0 items-center gap-md">
             <span className="flex size-8 shrink-0 items-center justify-center rounded bg-primary text-on-primary">
               <Zap aria-hidden="true" className="size-4" />
@@ -227,22 +227,24 @@ export function AppShell({
       </aside>
 
       {/* Mobile top header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-lg lg:hidden">
-        <div className="flex items-center gap-sm">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-sm border-b border-border bg-surface px-md sm:px-lg lg:hidden">
+        <div className="flex min-w-0 items-center gap-sm">
           <button
             type="button"
             aria-label="Open menu"
             onClick={() => setDrawerOpen(true)}
-            className="-ml-sm flex size-10 items-center justify-center rounded text-on-surface transition-colors duration-state-change hover:bg-surface-secondary"
+            className="-ml-sm flex size-10 shrink-0 items-center justify-center rounded text-on-surface transition-colors duration-state-change hover:bg-surface-secondary"
           >
             <Menu aria-hidden="true" className="size-5" />
           </button>
-          <span className="flex size-7 items-center justify-center rounded bg-primary text-on-primary">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded bg-primary text-on-primary">
             <Zap aria-hidden="true" className="size-3.5" />
           </span>
-          <span className="font-title text-title-md text-on-surface">{mobileTitle}</span>
+          <span className="min-w-0 truncate font-title text-title-md text-on-surface">
+            {mobileTitle}
+          </span>
         </div>
-        <div className="flex items-center gap-xs">
+        <div className="flex shrink-0 items-center gap-xs">
           <button
             type="button"
             aria-label="Search"
@@ -261,12 +263,14 @@ export function AppShell({
         </div>
       </header>
 
-      <div className="min-w-0 flex-1 pb-16 lg:pb-0">{children}</div>
+      <div className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+        {children}
+      </div>
 
       {/* Mobile bottom navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 border-t border-border bg-surface lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid min-h-16 grid-cols-4 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {navItems.map((item) => {
           const active = isActivePath(pathname, item.href);
@@ -292,7 +296,7 @@ export function AppShell({
       <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-on-surface/40 lg:hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border bg-surface shadow-surface outline-none lg:hidden data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left data-[state=closed]:duration-150 data-[state=open]:duration-200">
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-border bg-surface shadow-surface outline-none lg:hidden data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left data-[state=closed]:duration-150 data-[state=open]:duration-200">
             <Dialog.Title className="sr-only">Navigation menu</Dialog.Title>
             <Dialog.Description className="sr-only">
               Navigate the PayPulse workspace.
@@ -301,7 +305,7 @@ export function AppShell({
               type="button"
               aria-label="Close menu"
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-md top-md z-10 flex size-9 items-center justify-center rounded text-on-surface-muted transition-colors duration-state-change hover:bg-surface-secondary"
+              className="absolute right-sm top-sm z-10 flex size-10 items-center justify-center rounded text-on-surface-muted transition-colors duration-state-change hover:bg-surface-secondary"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
@@ -454,7 +458,7 @@ function CommandPalette({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-on-surface/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content
-          className="fixed left-1/2 top-[12vh] z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface text-on-surface shadow-surface outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200"
+          className="fixed left-1/2 top-[10vh] z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface text-on-surface shadow-surface outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200 sm:top-[12vh] sm:w-[calc(100%-2rem)]"
           onKeyDown={(event) => {
             if (event.key === "Escape") onOpenChange(false);
           }}
@@ -476,7 +480,7 @@ function CommandPalette({
               onKeyDown={handleKeyDown}
               placeholder="Search clients, invoice numbers, or actions..."
               aria-label="Search clients, invoice numbers, or actions"
-              className="w-full border-0 bg-transparent font-body text-body-md text-on-surface outline-none placeholder:text-on-surface-muted focus:ring-0"
+              className="min-w-0 flex-1 border-0 bg-transparent font-body text-body-md text-on-surface outline-none placeholder:text-on-surface-muted focus:ring-0"
             />
             <button
               type="button"
@@ -486,7 +490,7 @@ function CommandPalette({
               ESC
             </button>
           </div>
-          <div className="scrollbar-subtle max-h-80 overflow-y-auto p-sm">
+          <div className="scrollbar-subtle max-h-[min(20rem,55vh)] overflow-y-auto p-sm">
             {items.length === 0 ? (
               <p className="px-md py-xl text-center font-body text-body-sm text-on-surface-muted">
                 No clients, invoices, or actions match &ldquo;{query}&rdquo;.
@@ -577,7 +581,7 @@ function CommandPalette({
               })
             )}
           </div>
-          <div className="flex items-center justify-between border-t border-border bg-surface-secondary px-lg py-sm">
+          <div className="flex items-center justify-between gap-md border-t border-border bg-surface-secondary px-md py-sm sm:px-lg">
             <span className="font-body text-body-sm text-on-surface-muted">
               {items.length} result{items.length === 1 ? "" : "s"}
             </span>

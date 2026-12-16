@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-foreground">
-      <div className="w-full max-w-xl">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground sm:px-6 sm:py-16">
+      <div className="w-full min-w-0 max-w-xl">
         <div className="flex items-center gap-md">
           <span className="flex size-9 items-center justify-center rounded bg-primary text-on-primary">
             <Zap aria-hidden="true" className="size-4" />

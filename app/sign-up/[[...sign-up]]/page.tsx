@@ -10,12 +10,14 @@ export const metadata: Metadata = {
 
 const appearance = {
   elements: {
-    rootBox: "w-full",
-    cardBox: "w-full shadow-none",
-    card: "w-full border-0 bg-transparent p-0 shadow-none",
+    rootBox: "w-full min-w-0",
+    cardBox: "w-full min-w-0 shadow-none",
+    card: "w-full min-w-0 border-0 bg-transparent p-0 shadow-none",
     headerTitle: "font-headline text-headline-lg text-on-surface",
     headerSubtitle: "font-body text-body-md text-on-surface-muted",
     main: "gap-lg",
+    form: "gap-md",
+    formFields: "gap-md",
     socialButtonsBlockButton:
       "h-11 rounded border border-border bg-surface font-label text-label-lg text-on-surface transition-colors hover:bg-surface-secondary",
     socialButtonsBlockButtonText: "font-label text-label-lg text-on-surface",
@@ -38,8 +40,8 @@ const appearance = {
 
 export default function SignUpPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6 py-12">
-      <div className="w-full max-w-md">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 sm:px-6 sm:py-12">
+      <div className="w-full min-w-0 max-w-md">
         <div className="mb-2xl flex items-center justify-center gap-md">
           <span className="flex size-9 items-center justify-center rounded bg-primary text-on-primary">
             <Zap aria-hidden="true" className="size-4" />
@@ -49,7 +51,7 @@ export default function SignUpPage() {
           </span>
         </div>
 
-        <section className="rounded-lg border border-border bg-surface p-3xl">
+        <section className="min-w-0 rounded-lg border border-border bg-surface p-xl sm:p-3xl">
           <div className="mb-2xl">
             <h1 className="font-headline text-headline-lg text-on-surface">
               Create your account

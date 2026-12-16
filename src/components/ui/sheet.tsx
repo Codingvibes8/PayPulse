@@ -17,7 +17,7 @@ function SheetContent({
       <Dialog.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-xl flex-col border-l border-border bg-surface shadow-surface outline-none data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right data-[state=closed]:duration-150 data-[state=open]:duration-200",
+          "fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-xl flex-col border-l border-border bg-surface shadow-surface outline-none data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right data-[state=closed]:duration-150 data-[state=open]:duration-200",
           className,
         )}
         {...props}
@@ -32,7 +32,7 @@ function SheetHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "space-y-1.5 border-b border-border px-xl py-lg",
+        "space-y-1.5 border-b border-border px-lg py-lg sm:px-xl",
         className,
       )}
       {...props}
@@ -44,7 +44,7 @@ function SheetFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "mt-auto flex flex-col-reverse gap-md border-t border-border px-xl py-lg sm:flex-row sm:justify-end",
+        "mt-auto flex flex-col-reverse gap-md border-t border-border px-lg py-lg sm:flex-row sm:justify-end sm:px-xl",
         className,
       )}
       {...props}
@@ -76,7 +76,7 @@ function SheetDescription({
 function SheetBody({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex-1 space-y-lg overflow-y-auto px-xl py-lg", className)}
+      className={cn("flex-1 space-y-lg overflow-y-auto px-lg py-lg sm:px-xl", className)}
       {...props}
     />
   );
