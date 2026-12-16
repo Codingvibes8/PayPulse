@@ -14,20 +14,24 @@ export function InvoiceSetupNotice({
   action: string;
 }) {
   return (
-    <main className="min-h-screen bg-background px-6 py-10 text-foreground sm:px-10">
-      <div className="mx-auto w-full max-w-3xl">
+    <main className="min-h-screen bg-background p-lg text-foreground lg:p-2xl">
+      <div className="mx-auto w-full max-w-2xl">
         <Link
           href="/dashboard/invoices"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-sm font-label text-label-md text-on-surface-muted transition-colors duration-state-change hover:text-on-surface"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Invoices
         </Link>
-        <section className="mt-8 rounded-lg border border-border bg-card p-6 sm:p-8">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">Setup required</p>
-          <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>
-          <Button asChild className="mt-6">
+        <section className="mt-lg rounded-lg border border-border bg-surface p-xl lg:p-3xl">
+          <p className="font-label text-label-xs uppercase tracking-wider text-primary">
+            Setup required
+          </p>
+          <h1 className="mt-sm font-headline text-headline-lg text-on-surface">{title}</h1>
+          <p className="mt-sm max-w-xl font-body text-body-md text-on-surface-secondary">
+            {description}
+          </p>
+          <Button asChild className="mt-xl">
             <Link href={href}>
               {action}
               <ArrowRight aria-hidden="true" className="size-4" />

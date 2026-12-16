@@ -2,9 +2,17 @@
 
 import { useActionState, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Send, Trash2, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useCanManageDashboard } from "@/components/dashboard-permissions";
 import type { Client, Invoice, InvoiceItem, WorkspaceSettings } from "@/db/schema";
 import { initialActionState } from "@/lib/action-state";
@@ -15,6 +23,7 @@ import {
   formatQuantityForDisplay,
   type InvoiceLineInput,
 } from "@/lib/invoice-calculations";
+import { cn } from "@/lib/utils";
 import { saveInvoiceAction } from "./actions";
 
 type InvoiceBuilderProps = {
@@ -59,24 +68,49 @@ function lineItemsFromDatabase(items: InvoiceItem[] | undefined): EditableLine[]
   }));
 }
 
-function SummaryRow({
+function formatDate(value: string): string {
+  if (!value) return "—";
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.valueOf())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function Field({
   label,
-  cents,
-  currency,
-  emphasis = false,
+  name,
+  required = false,
+  hint,
+  className = "",
+  children,
 }: {
   label: string;
-  cents: number;
-  currency: string;
-  emphasis?: boolean;
+  name: string;
+  required?: boolean;
+  hint?: string;
+  className?: string;
+  children: ReactNode;
 }) {
   return (
-    <div className={`flex items-center justify-between gap-4 ${emphasis ? "border-t border-border pt-3 font-semibold" : ""}`}>
-      <span className={emphasis ? "text-foreground" : "text-muted-foreground"}>{label}</span>
-      <span className="tabular-nums">{formatCurrency(cents, currency)}</span>
+    <div className={cn("flex flex-col gap-xs", className)}>
+      <label htmlFor={name} className="font-label text-label-md text-on-surface">
+        {label}
+        {required ? <span className="text-danger"> *</span> : null}
+      </label>
+      {children}
+      {hint ? <p className="font-body text-body-sm text-on-surface-muted">{hint}</p> : null}
     </div>
   );
 }
+
+const selectClass =
+  "h-10 w-full rounded border border-border bg-surface px-md font-body text-body-md text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
+
+const previewLineLabel = "font-label text-label-xs uppercase tracking-wider text-on-surface-muted";
 
 export function InvoiceBuilder({
   clients,
@@ -87,17 +121,24 @@ export function InvoiceBuilder({
   const canManage = useCanManageDashboard();
   const [state, formAction, isPending] = useActionState(saveInvoiceAction, initialActionState);
   const today = new Date().toISOString().slice(0, 10);
-  const [clientId, setClientId] = useState(invoice?.clientId ?? clients[0]?.id ?? "");
+  const initialClient =
+    clients.find((client) => client.id === invoice?.clientId) ?? clients[0];
+  const [clientId, setClientId] = useState(initialClient?.id ?? "");
+  const [terms, setTerms] = useState<Client["paymentTerms"]>(
+    initialClient?.paymentTerms ?? "NET_30",
+  );
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? today);
   const [dueDateOverride, setDueDateOverride] = useState(invoice?.dueDate ?? "");
   const [poNumber, setPoNumber] = useState(invoice?.poNumber ?? "");
   const [notes, setNotes] = useState(invoice?.notes ?? "");
   const [discount, setDiscount] = useState(formatCentsInput(invoice?.discountCents ?? 0));
   const [items, setItems] = useState(() => lineItemsFromDatabase(initialItems));
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
+
   const selectedClient = clients.find((client) => client.id === clientId);
   const calculation = useMemo(() => calculateInvoice({ items, discount }), [discount, items]);
   const currency = invoice?.currency ?? settings.defaultCurrency;
-  const dueDate = dueDateOverride || (selectedClient ? addDays(issueDate, termDays(selectedClient.paymentTerms)) : "");
+  const dueDate = dueDateOverride || addDays(issueDate, termDays(terms));
 
   function updateLine(index: number, patch: Partial<InvoiceLineInput>) {
     setItems((current) =>
@@ -112,31 +153,113 @@ export function InvoiceBuilder({
     `${settings.invoicePrefix}-${String(settings.nextInvoiceNumber).padStart(4, "0")}`;
   const formDisabled = isPending || !canManage || Boolean(state.invoiceId);
 
+  const distinctTaxRates = new Set(
+    items.map((item) => item.taxRate.trim()).filter((rate) => rate !== ""),
+  );
+  const uniformTaxRate =
+    distinctTaxRates.size === 1 ? Array.from(distinctTaxRates)[0] : null;
+  const taxLabel =
+    uniformTaxRate && Number(uniformTaxRate) > 0 ? `Tax (${uniformTaxRate}%)` : "Tax";
+
   return (
-    <main className="min-h-screen bg-background px-5 py-8 text-foreground sm:px-8 lg:px-10">
-      <div className="mx-auto w-full max-w-[1500px]">
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <Link
-              href="/dashboard/invoices"
-              className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ArrowLeft aria-hidden="true" className="size-4" />
-              Invoices
-            </Link>
-            <p className="mt-5 font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              {invoice ? "Draft invoice" : "New receivable"}
-            </p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">
-              {invoice ? `Edit ${invoice.invoiceNumber}` : "Build an invoice"}
+    <>
+      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
+        <div className="flex min-w-0 items-center gap-md">
+          <Link
+            href="/dashboard/invoices"
+            aria-label="Back to invoices"
+            className="flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface text-on-surface-secondary transition-colors duration-state-change hover:bg-surface-secondary"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+          </Link>
+          <div className="flex min-w-0 items-center gap-sm">
+            <h1 className="truncate font-headline text-headline-md text-on-surface">
+              {invoice ? `Edit ${invoice.invoiceNumber}` : "New invoice"}
             </h1>
+            <span className="inline-flex shrink-0 items-center gap-xs rounded-pill bg-draft-tint px-md py-xs font-label text-label-sm text-on-draft-tint">
+              <span className="size-1.5 rounded-full bg-draft" aria-hidden="true" />
+              Draft
+            </span>
           </div>
-          <p className="rounded-md border border-border bg-card px-3 py-2 font-mono text-xs text-muted-foreground">
+          <span className="ml-sm hidden truncate font-mono text-mono-sm text-on-surface-muted xl:inline">
             {previewNumber}
-          </p>
+          </span>
         </div>
 
-        <form action={formAction}>
+        <div className="flex shrink-0 items-center gap-md">
+          <Button asChild type="button" variant="ghost" disabled={isPending}>
+            <Link href="/dashboard/invoices">Cancel</Link>
+          </Button>
+          {canManage && !state.invoiceId ? (
+            <>
+              <Button
+                type="submit"
+                form="invoice-builder-form"
+                name="intent"
+                value="draft"
+                variant="outline"
+                disabled={formDisabled}
+              >
+                {isPending ? "Saving…" : "Save as Draft"}
+              </Button>
+              <Button
+                type="button"
+                disabled={formDisabled}
+                onClick={() => setFinalizeOpen(true)}
+              >
+                <Send aria-hidden="true" className="size-4" />
+                Finalize &amp; Send
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <div className="flex flex-col gap-md border-b border-border bg-surface p-lg lg:hidden">
+          <div className="flex items-center gap-md">
+            <Link
+              href="/dashboard/invoices"
+              aria-label="Back to invoices"
+              className="flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface text-on-surface-secondary transition-colors duration-state-change hover:bg-surface-secondary"
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+            </Link>
+            <h1 className="min-w-0 flex-1 truncate font-headline text-headline-md text-on-surface">
+              {invoice ? `Edit ${invoice.invoiceNumber}` : "New invoice"}
+            </h1>
+            <span className="inline-flex shrink-0 items-center gap-xs rounded-pill bg-draft-tint px-md py-xs font-label text-label-sm text-on-draft-tint">
+              <span className="size-1.5 rounded-full bg-draft" aria-hidden="true" />
+              Draft
+            </span>
+          </div>
+          {canManage && !state.invoiceId ? (
+            <div className="flex gap-sm">
+              <Button
+                type="submit"
+                form="invoice-builder-form"
+                name="intent"
+                value="draft"
+                variant="outline"
+                className="h-11 flex-1"
+                disabled={formDisabled}
+              >
+                {isPending ? "Saving…" : "Save as Draft"}
+              </Button>
+              <Button
+                type="button"
+                className="h-11 flex-1"
+                disabled={formDisabled}
+                onClick={() => setFinalizeOpen(true)}
+              >
+                <Send aria-hidden="true" className="size-4" />
+                Finalize &amp; Send
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
+        <form id="invoice-builder-form" action={formAction}>
           <input type="hidden" name="id" value={invoice?.id ?? ""} />
           <input
             type="hidden"
@@ -150,16 +273,53 @@ export function InvoiceBuilder({
               })),
             )}
           />
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(28rem,1.05fr)]">
-            <section className="min-w-0 space-y-5">
-              <fieldset disabled={formDisabled} className="space-y-5">
-                <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
-                  <div className="mb-5">
-                    <h2 className="font-display text-lg font-semibold">Invoice details</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">Choose the billing contact and payment dates.</p>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Bill to" name="clientId" required className="sm:col-span-2">
+
+          <div className="grid grid-cols-1 items-start lg:grid-cols-12">
+            {/* Left editing pane — 7 of 12 columns */}
+            <section className="flex min-w-0 flex-col gap-xl border-b border-border p-lg sm:p-2xl lg:col-span-7 lg:gap-2xl lg:border-b-0 lg:border-r">
+              {state.status !== "idle" ? (
+                <div
+                  role={state.status === "error" ? "alert" : "status"}
+                  className={cn(
+                    "rounded border px-lg py-md font-body text-body-sm",
+                    state.status === "error"
+                      ? "border-danger/20 bg-danger-tint text-on-danger-tint"
+                      : state.status === "warning"
+                        ? "border-warning/20 bg-warning-tint text-on-warning-tint"
+                        : "border-success/20 bg-success-tint text-on-success-tint",
+                  )}
+                >
+                  <p>{state.message}</p>
+                  {state.invoiceId ? (
+                    <Link
+                      href={`/dashboard/invoices/${state.invoiceId}`}
+                      className="mt-xs inline-flex font-label text-label-md underline underline-offset-4"
+                    >
+                      View invoice
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {!canManage ? (
+                <p className="rounded border border-border bg-surface-secondary px-lg py-md font-body text-body-sm text-on-surface-secondary">
+                  Your account has read-only access. Invoice details cannot be edited.
+                </p>
+              ) : null}
+
+              {!clients.some((client) => client.id === clientId) && clients.length === 0 ? (
+                <p className="rounded border border-warning/20 bg-warning-tint px-lg py-md font-body text-body-sm text-on-warning-tint">
+                  Add a client before creating an invoice.
+                </p>
+              ) : null}
+
+              <fieldset disabled={formDisabled} className="flex min-w-0 flex-col gap-xl lg:gap-2xl">
+                {/* Client & Terms */}
+                <div className="flex flex-col gap-lg rounded-lg border border-border bg-surface p-lg sm:p-xl">
+                  <h2 className="font-title text-title-md text-on-surface">Client &amp; Terms</h2>
+
+                  <div className="grid grid-cols-1 gap-lg md:grid-cols-2">
+                    <Field label="Bill to client" name="clientId" required className="md:col-span-2">
                       <select
                         id="clientId"
                         name="clientId"
@@ -167,22 +327,53 @@ export function InvoiceBuilder({
                         onChange={(event) => {
                           const nextClientId = event.target.value;
                           setClientId(nextClientId);
-                          if (clients.some((client) => client.id === nextClientId)) {
+                          const nextClient = clients.find(
+                            (client) => client.id === nextClientId,
+                          );
+                          if (nextClient) {
+                            setTerms(nextClient.paymentTerms);
                             setDueDateOverride("");
                           }
                         }}
                         required
-                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
+                        className={selectClass}
                       >
                         {clients.map((client) => (
                           <option key={client.id} value={client.id}>
-                            {client.name} · {client.email}
+                            {client.name} ({client.email})
                           </option>
                         ))}
                       </select>
                     </Field>
+
+                    <div className="flex flex-col gap-md rounded border border-border bg-surface-secondary p-md md:col-span-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="font-label text-label-md text-on-surface">
+                          {selectedClient?.name ?? "No client selected"}
+                        </p>
+                        <p className="mt-xs break-words font-body text-body-sm text-on-surface-secondary">
+                          {[
+                            selectedClient?.billingAddress?.replace(/\s*\n\s*/g, ", "),
+                            selectedClient?.email,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Billing address and email not provided"}
+                        </p>
+                        {selectedClient?.contactName ? (
+                          <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                            Attn: {selectedClient.contactName}
+                          </p>
+                        ) : null}
+                      </div>
+                      {selectedClient?.taxId ? (
+                        <span className="shrink-0 font-mono text-mono-sm text-on-surface-secondary">
+                          Tax ID: {selectedClient.taxId}
+                        </span>
+                      ) : null}
+                    </div>
+
                     <Field label="Issue date" name="issueDate" required>
-                      <Input
+                      <input
                         id="issueDate"
                         name="issueDate"
                         type="date"
@@ -192,128 +383,235 @@ export function InvoiceBuilder({
                           setDueDateOverride("");
                         }}
                         required
+                        className={cn(
+                          selectClass,
+                          "font-mono text-mono-md tabular-nums [color-scheme:light]",
+                        )}
                       />
                     </Field>
-                    <Field label="Due date" name="dueDate" required>
-                      <Input
+
+                    <Field label="Payment terms" name="paymentTerms">
+                      <select
+                        id="paymentTerms"
+                        value={terms}
+                        onChange={(event) => {
+                          setTerms(event.target.value as Client["paymentTerms"]);
+                          setDueDateOverride("");
+                        }}
+                        className={selectClass}
+                      >
+                        <option value="NET_7">Net 7 (7 days)</option>
+                        <option value="NET_15">Net 15 (15 days)</option>
+                        <option value="NET_30">Net 30 (30 days)</option>
+                      </select>
+                    </Field>
+
+                    <Field
+                      label="Due date"
+                      name="dueDate"
+                      required
+                      hint="Auto-calculated from payment terms. Edit to override."
+                    >
+                      <input
                         id="dueDate"
                         name="dueDate"
                         type="date"
                         value={dueDate}
                         onChange={(event) => setDueDateOverride(event.target.value)}
                         required
+                        className={cn(
+                          selectClass,
+                          "font-mono text-mono-md tabular-nums [color-scheme:light]",
+                        )}
                       />
                     </Field>
-                    <Field label="Purchase order" name="poNumber" className="sm:col-span-2">
-                      <Input
+
+                    <Field label="PO number" name="poNumber">
+                      <input
                         id="poNumber"
                         name="poNumber"
                         value={poNumber}
                         onChange={(event) => setPoNumber(event.target.value)}
                         maxLength={100}
                         placeholder="Optional reference"
+                        className={cn(selectClass, "font-mono text-mono-md")}
                       />
                     </Field>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
-                  <div className="mb-5 flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="font-display text-lg font-semibold">Line items</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">Amounts are calculated using exact minor units.</p>
-                    </div>
-                    <Button
+                {/* Line Items */}
+                <div className="flex flex-col gap-lg rounded-lg border border-border bg-surface p-lg sm:p-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-md">
+                    <h2 className="font-title text-title-md text-on-surface">Line items</h2>
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
                       onClick={() => setItems((current) => [...current, newLine()])}
-                      disabled={items.length >= 100}
+                      disabled={items.length >= 100 || formDisabled}
+                      className="inline-flex h-9 items-center gap-xs rounded border border-border bg-surface px-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-secondary disabled:pointer-events-none disabled:opacity-50"
                     >
                       <Plus aria-hidden="true" className="size-4" />
-                      Add item
-                    </Button>
+                      Add line item
+                    </button>
                   </div>
-                  <div className="space-y-4">
-                    {items.map((item, index) => (
-                      <div key={item.id} className="rounded-md border border-border bg-background p-4">
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                            Item {index + 1}
-                          </p>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Remove item ${index + 1}`}
-                            onClick={() => setItems((current) => current.filter((line) => line.id !== item.id))}
-                            disabled={items.length === 1}
-                          >
-                            <Trash2 aria-hidden="true" className="size-4" />
-                          </Button>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <Field label="Description" name={`description-${index}`} className="sm:col-span-2">
-                            <Input
-                              id={`description-${index}`}
-                              value={item.description}
-                              onChange={(event) => updateLine(index, { description: event.target.value })}
-                              maxLength={500}
-                              placeholder="Consulting services"
-                              required
-                            />
-                          </Field>
-                          <Field label="Quantity" name={`quantity-${index}`}>
-                            <Input
-                              id={`quantity-${index}`}
-                              type="number"
-                              min="0.001"
-                              step="0.001"
-                              value={item.quantity}
-                              onChange={(event) => updateLine(index, { quantity: event.target.value })}
-                              inputMode="decimal"
-                              required
-                            />
-                          </Field>
-                          <Field label={`Unit price (${currency})`} name={`unitPrice-${index}`}>
-                            <Input
-                              id={`unitPrice-${index}`}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={item.unitPrice}
-                              onChange={(event) => updateLine(index, { unitPrice: event.target.value })}
-                              inputMode="decimal"
-                              required
-                            />
-                          </Field>
-                          <Field label="Tax rate (%)" name={`taxRate-${index}`}>
-                            <Input
-                              id={`taxRate-${index}`}
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="0.01"
-                              value={item.taxRate}
-                              onChange={(event) => updateLine(index, { taxRate: event.target.value })}
-                              inputMode="decimal"
-                            />
-                          </Field>
-                          <div className="flex items-end justify-end pb-2 text-sm font-medium tabular-nums">
-                            {calculation.success
-                              ? formatCurrency(
-                                  calculation.items[index]?.subtotalCents + (calculation.items[index]?.taxCents ?? 0),
-                                  currency,
-                                )
-                              : "—"}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+
+                  <div className="overflow-x-auto rounded border border-border">
+                    <table className="w-full min-w-[620px] border-collapse text-left">
+                      <thead className="border-b border-border bg-surface-secondary">
+                        <tr>
+                          <th scope="col" className="px-md py-sm">
+                            <span className="font-label text-label-sm text-on-surface-secondary">
+                              Description
+                            </span>
+                          </th>
+                          <th scope="col" className="w-20 px-sm py-sm text-right">
+                            <span className="font-label text-label-sm text-on-surface-secondary">
+                              Qty
+                            </span>
+                          </th>
+                          <th scope="col" className="w-28 px-sm py-sm text-right">
+                            <span className="font-label text-label-sm text-on-surface-secondary">
+                              Unit price
+                            </span>
+                          </th>
+                          <th scope="col" className="w-24 px-sm py-sm text-right">
+                            <span className="font-label text-label-sm text-on-surface-secondary">
+                              Tax %
+                            </span>
+                          </th>
+                          <th scope="col" className="w-28 px-md py-sm text-right">
+                            <span className="font-label text-label-sm text-on-surface-secondary">
+                              Total
+                            </span>
+                          </th>
+                          <th scope="col" className="w-10 px-sm py-sm">
+                            <span className="sr-only">Remove</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {items.map((item, index) => {
+                          const calculatedItem = calculation.success
+                            ? calculation.items[index]
+                            : undefined;
+                          const lineInputClass =
+                            "h-9 w-full rounded-sm border border-border bg-surface px-sm text-body-sm text-on-surface outline-none transition-colors duration-state-change placeholder:text-on-surface-muted focus:border-primary focus:ring-1 focus:ring-primary/30 disabled:bg-surface-secondary disabled:opacity-70";
+                          return (
+                            <tr key={item.id}>
+                              <td className="p-sm">
+                                <label htmlFor={`description-${index}`} className="sr-only">
+                                  Item {index + 1} description
+                                </label>
+                                <input
+                                  id={`description-${index}`}
+                                  type="text"
+                                  value={item.description}
+                                  onChange={(event) =>
+                                    updateLine(index, { description: event.target.value })
+                                  }
+                                  maxLength={500}
+                                  placeholder="Service description"
+                                  required
+                                  className={lineInputClass}
+                                />
+                              </td>
+                              <td className="p-sm">
+                                <label htmlFor={`quantity-${index}`} className="sr-only">
+                                  Item {index + 1} quantity
+                                </label>
+                                <input
+                                  id={`quantity-${index}`}
+                                  type="number"
+                                  min="0.001"
+                                  step="0.001"
+                                  value={item.quantity}
+                                  onChange={(event) =>
+                                    updateLine(index, { quantity: event.target.value })
+                                  }
+                                  inputMode="decimal"
+                                  required
+                                  className={cn(
+                                    lineInputClass,
+                                    "text-right font-mono text-mono-sm tabular-nums",
+                                  )}
+                                />
+                              </td>
+                              <td className="p-sm">
+                                <label htmlFor={`unitPrice-${index}`} className="sr-only">
+                                  Item {index + 1} unit price ({currency})
+                                </label>
+                                <input
+                                  id={`unitPrice-${index}`}
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.unitPrice}
+                                  onChange={(event) =>
+                                    updateLine(index, { unitPrice: event.target.value })
+                                  }
+                                  inputMode="decimal"
+                                  required
+                                  className={cn(
+                                    lineInputClass,
+                                    "text-right font-mono text-mono-sm tabular-nums",
+                                  )}
+                                />
+                              </td>
+                              <td className="p-sm">
+                                <label htmlFor={`taxRate-${index}`} className="sr-only">
+                                  Item {index + 1} tax rate (%)
+                                </label>
+                                <input
+                                  id={`taxRate-${index}`}
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  step="0.01"
+                                  value={item.taxRate}
+                                  onChange={(event) =>
+                                    updateLine(index, { taxRate: event.target.value })
+                                  }
+                                  inputMode="decimal"
+                                  className={cn(
+                                    lineInputClass,
+                                    "text-right font-mono text-mono-sm tabular-nums",
+                                  )}
+                                />
+                              </td>
+                              <td className="whitespace-nowrap px-md py-sm text-right font-mono text-mono-sm tabular-nums text-on-surface">
+                                {calculatedItem
+                                  ? formatCurrency(calculatedItem.subtotalCents, currency)
+                                  : "—"}
+                              </td>
+                              <td className="px-sm py-sm text-center">
+                                <button
+                                  type="button"
+                                  aria-label={`Remove line item ${index + 1}`}
+                                  onClick={() =>
+                                    setItems((current) =>
+                                      current.filter((line) => line.id !== item.id),
+                                    )
+                                  }
+                                  disabled={items.length === 1 || formDisabled}
+                                  className="inline-flex size-8 items-center justify-center rounded text-on-surface-muted transition-colors duration-state-change hover:bg-danger-tint hover:text-danger disabled:pointer-events-none disabled:opacity-40"
+                                >
+                                  <Trash2 aria-hidden="true" className="size-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                    <Field label="Discount" name="discount">
-                      <Input
+
+                  <div className="grid grid-cols-1 gap-lg pt-sm md:grid-cols-2">
+                    <Field
+                      label={`Discount (${currency})`}
+                      name="discount"
+                      hint="Applied after line taxes."
+                    >
+                      <input
                         id="discount"
                         name="discount"
                         type="number"
@@ -322,226 +620,347 @@ export function InvoiceBuilder({
                         value={discount}
                         onChange={(event) => setDiscount(event.target.value)}
                         inputMode="decimal"
+                        className={cn(
+                          selectClass,
+                          "font-mono text-mono-md tabular-nums",
+                        )}
                       />
                     </Field>
-                    <div className="flex items-end pb-2 text-xs text-muted-foreground">
-                      A discount is applied after line taxes.
+
+                    <div className="flex flex-col gap-xs rounded border border-border bg-surface-secondary p-md">
+                      {calculation.success ? (
+                        <>
+                          <div className="flex items-center justify-between gap-md">
+                            <span className="font-body text-body-sm text-on-surface-secondary">
+                              Subtotal
+                            </span>
+                            <span className="font-mono text-mono-sm tabular-nums text-on-surface">
+                              {formatCurrency(calculation.subtotalCents, currency)}
+                            </span>
+                          </div>
+                          {calculation.discountCents > 0 ? (
+                            <div className="flex items-center justify-between gap-md">
+                              <span className="font-body text-body-sm text-on-surface-secondary">
+                                Discount
+                              </span>
+                              <span className="font-mono text-mono-sm tabular-nums text-success">
+                                −{formatCurrency(calculation.discountCents, currency)}
+                              </span>
+                            </div>
+                          ) : null}
+                          <div className="flex items-center justify-between gap-md">
+                            <span className="font-body text-body-sm text-on-surface-secondary">
+                              {taxLabel}
+                            </span>
+                            <span className="font-mono text-mono-sm tabular-nums text-on-surface">
+                              {formatCurrency(calculation.taxCents, currency)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-md border-t border-border pt-xs">
+                            <span className="font-title text-title-sm text-on-surface">
+                              Total due
+                            </span>
+                            <span className="font-mono text-mono-md tabular-nums text-on-surface">
+                              {formatCurrency(calculation.totalCents, currency)}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <p
+                          role="status"
+                          className="rounded bg-warning-tint px-sm py-xs font-body text-body-sm text-on-warning-tint"
+                        >
+                          {calculation.message}
+                        </p>
+                      )}
                     </div>
                   </div>
-                  <div className="mt-5">
-                    <Field label="Notes" name="notes">
-                      <textarea
-                        id="notes"
-                        name="notes"
-                        rows={3}
-                        maxLength={5000}
-                        value={notes}
-                        onChange={(event) => setNotes(event.target.value)}
-                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-                        placeholder="Payment instructions or a note for the client"
-                      />
-                    </Field>
-                  </div>
+
+                  <Field label="Notes & remittance instructions" name="notes">
+                    <textarea
+                      id="notes"
+                      name="notes"
+                      rows={3}
+                      maxLength={5000}
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                      placeholder="Thank you for your business. Please remit via ACH or card using the secure payment link."
+                      className="w-full rounded border border-border bg-surface p-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change placeholder:text-on-surface-muted focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-surface-secondary disabled:opacity-70"
+                    />
+                  </Field>
                 </div>
               </fieldset>
-
-              {state.status !== "idle" ? (
-                <div
-                  role={state.status === "error" ? "alert" : "status"}
-                  className={`rounded-md border px-4 py-3 text-sm ${
-                    state.status === "error"
-                      ? "border-destructive/30 bg-destructive/5 text-destructive"
-                      : state.status === "warning"
-                        ? "border-warning/30 bg-warning/5 text-warning"
-                        : "border-success/30 bg-success/5 text-success"
-                  }`}
-                >
-                  <p>{state.message}</p>
-                  {state.invoiceId ? (
-                    <Link
-                      href={`/dashboard/invoices/${state.invoiceId}`}
-                      className="mt-2 inline-flex font-medium underline underline-offset-4"
-                    >
-                      View invoice
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {canManage ? (
-                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                  <Button asChild type="button" variant="outline" disabled={isPending}>
-                    <Link href="/dashboard/invoices">Cancel</Link>
-                  </Button>
-                  {!state.invoiceId ? (
-                    <>
-                      <Button type="submit" name="intent" value="draft" variant="secondary" disabled={formDisabled}>
-                        {isPending ? "Saving…" : "Save as draft"}
-                      </Button>
-                      <Button type="submit" name="intent" value="send" disabled={formDisabled}>
-                        {isPending ? "Finalizing…" : "Finalize & send"}
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Your account is read-only.</p>
-              )}
             </section>
 
-            <aside className="min-w-0 xl:sticky xl:top-6">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">Live preview</p>
-                <span className="rounded border border-border bg-card px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                  PDF layout
-                </span>
-              </div>
-              <div className="min-h-[36rem] rounded-lg border border-border bg-white p-6 text-slate-950 shadow-[0_12px_42px_rgba(26,28,26,0.10)] sm:p-9">
-                <div className="flex flex-wrap items-start justify-between gap-5 border-b border-slate-200 pb-7">
-                  <div>
-                    <p className="font-display text-xl font-semibold">{settings.companyName}</p>
-                    <p className="mt-2 max-w-xs whitespace-pre-line text-xs leading-5 text-slate-500">
-                      {settings.address || "Business address"}
-                    </p>
-                    {settings.taxId ? <p className="mt-1 text-xs text-slate-500">Tax ID: {settings.taxId}</p> : null}
-                  </div>
-                  <div className="text-right">
-                    <p className="font-mono text-xs uppercase tracking-[0.18em] text-slate-500">Invoice</p>
-                    <p className="mt-1 text-lg font-semibold">{previewNumber}</p>
-                    <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-600">
-                      {invoice?.status ?? "Draft"}
-                    </span>
-                  </div>
+            {/* Right sticky live preview — 5 of 12 columns */}
+            <aside className="min-w-0 bg-surface-secondary p-lg sm:p-2xl lg:col-span-5 lg:min-h-[calc(100vh-4rem)]">
+              <div className="lg:sticky lg:top-20">
+                <div className="mb-md flex items-center justify-between gap-md">
+                  <span className="font-label text-label-sm text-on-surface-secondary">
+                    Live Invoice Preview
+                  </span>
+                  <span className="rounded-pill border border-border bg-draft-tint px-sm py-xs font-label text-label-xs uppercase text-on-draft-tint">
+                    Draft · Not issued
+                  </span>
                 </div>
-                <div className="grid gap-5 border-b border-slate-200 py-6 sm:grid-cols-2">
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">Billed to</p>
-                    <p className="mt-2 text-sm font-semibold">{selectedClient?.name || "Select a client"}</p>
-                    <p className="mt-1 text-xs text-slate-500">{selectedClient?.email}</p>
-                    {selectedClient?.billingAddress ? (
-                      <p className="mt-1 whitespace-pre-line text-xs leading-5 text-slate-500">
-                        {selectedClient.billingAddress}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">Issued</p>
-                      <p className="mt-2">{issueDate}</p>
-                    </div>
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">Due</p>
-                      <p className="mt-2">{dueDate}</p>
-                    </div>
-                    {poNumber ? (
-                      <div className="col-span-2">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">PO number</p>
-                        <p className="mt-2">{poNumber}</p>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="mt-5 w-full min-w-[400px] text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-400">
-                        <th className="pb-3 pr-2 font-medium">Description</th>
-                        <th className="pb-3 px-2 text-right font-medium">Qty</th>
-                        <th className="pb-3 px-2 text-right font-medium">Rate</th>
-                        <th className="pb-3 pl-2 text-right font-medium">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {items.map((item, index) => {
-                        const calculatedItem = calculation.success
-                          ? calculation.items[index]
-                          : undefined;
 
-                        return (
-                          <tr key={`${index}-${item.description}`} className="align-top">
-                            <td className="py-3 pr-2 font-medium">{item.description || "Line item"}</td>
-                            <td className="py-3 px-2 text-right tabular-nums">
-                              {formatQuantityForDisplay(item.quantity)}
-                            </td>
-                            <td className="py-3 px-2 text-right tabular-nums">
-                              {calculatedItem
-                                ? formatCurrency(calculatedItem.unitPriceCents, currency)
-                                : item.unitPrice}
-                            </td>
-                            <td className="py-3 pl-2 text-right tabular-nums">
-                              {calculatedItem
-                                ? formatCurrency(
-                                    calculatedItem.subtotalCents + calculatedItem.taxCents,
-                                    currency,
-                                  )
-                                : "—"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="ml-auto mt-6 max-w-xs space-y-3 text-xs">
-                  {calculation.success ? (
-                    <>
-                      <SummaryRow label="Subtotal" cents={calculation.subtotalCents} currency={currency} />
-                      <SummaryRow label="Tax" cents={calculation.taxCents} currency={currency} />
-                      {calculation.discountCents > 0 ? (
-                        <SummaryRow label="Discount" cents={-calculation.discountCents} currency={currency} />
+                <article className="flex flex-col gap-xl overflow-hidden rounded-lg border border-border bg-surface p-lg sm:p-2xl">
+                  <div className="flex items-start justify-between gap-lg border-b border-border pb-lg">
+                    <div className="min-w-0">
+                      <div className="mb-sm flex items-center gap-sm">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-primary text-on-primary">
+                          <Zap aria-hidden="true" className="size-3.5" />
+                        </span>
+                        <span className="truncate font-title text-title-sm text-on-surface">
+                          {settings.companyName}
+                        </span>
+                      </div>
+                      <p className="whitespace-pre-line font-body text-body-sm text-on-surface-muted">
+                        {settings.address || "Business address"}
+                      </p>
+                      {settings.taxId ? (
+                        <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                          Tax ID: {settings.taxId}
+                        </p>
                       ) : null}
-                      <SummaryRow label="Total due" cents={calculation.totalCents} currency={currency} emphasis />
-                    </>
-                  ) : (
-                    <p role="status" className="rounded bg-amber-50 px-3 py-2 text-amber-800">
-                      {calculation.message}
-                    </p>
-                  )}
-                </div>
-                {notes ? (
-                  <div className="mt-8 border-t border-slate-200 pt-5">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400">Notes</p>
-                    <p className="mt-2 whitespace-pre-line text-xs leading-5 text-slate-600">{notes}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
+                        Invoice
+                      </p>
+                      <p className="mt-xs font-mono text-mono-md tabular-nums text-on-surface">
+                        {previewNumber}
+                      </p>
+                      {poNumber ? (
+                        <p className="mt-xs font-mono text-mono-sm text-on-surface-muted">
+                          {poNumber}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
+
+                  <div className="grid grid-cols-1 gap-lg sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <p className={cn(previewLineLabel, "mb-xs")}>Bill To</p>
+                      <p className="font-title text-title-sm text-on-surface">
+                        {selectedClient?.name ?? "Select a client"}
+                      </p>
+                      <p className="mt-xs whitespace-pre-line font-body text-body-sm text-on-surface-muted">
+                        {[selectedClient?.billingAddress, selectedClient?.email]
+                          .filter(Boolean)
+                          .join("\n") || "Billing address"}
+                      </p>
+                    </div>
+                    <div className="font-body text-body-sm text-on-surface-muted sm:text-right">
+                      <p>
+                        Issued:{" "}
+                        <span className="font-mono text-on-surface">{formatDate(issueDate)}</span>
+                      </p>
+                      <p className="mt-xs">
+                        Due:{" "}
+                        <span className="font-mono text-on-surface">{formatDate(dueDate)}</span>
+                      </p>
+                      {selectedClient?.paymentTerms ? (
+                        <p className="mt-xs">
+                          Terms:{" "}
+                          <span className="font-mono text-on-surface">
+                            Net {termDays(terms)}
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[320px] border-collapse text-left">
+                      <thead className="border-b border-border">
+                        <tr>
+                          <th scope="col" className="py-sm">
+                            <span className={previewLineLabel}>Item</span>
+                          </th>
+                          <th scope="col" className="py-sm text-right">
+                            <span className={previewLineLabel}>Qty</span>
+                          </th>
+                          <th scope="col" className="py-sm text-right">
+                            <span className={previewLineLabel}>Amount</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {items.map((item, index) => {
+                          const calculatedItem = calculation.success
+                            ? calculation.items[index]
+                            : undefined;
+                          return (
+                            <tr key={item.id} className="align-top">
+                              <td className="py-sm pr-md">
+                                <p className="font-body text-body-sm text-on-surface">
+                                  {item.description || "Line item"}
+                                </p>
+                                <p className="mt-xs font-mono text-mono-sm text-on-surface-muted">
+                                  {item.quantity || "0"} ×{" "}
+                                  {calculatedItem
+                                    ? formatCurrency(calculatedItem.unitPriceCents, currency)
+                                    : item.unitPrice}
+                                  {item.taxRate && Number(item.taxRate) > 0
+                                    ? ` · ${item.taxRate}% tax`
+                                    : ""}
+                                </p>
+                              </td>
+                              <td className="py-sm text-right font-mono text-mono-sm text-on-surface-muted">
+                                {formatQuantityForDisplay(item.quantity)}
+                              </td>
+                              <td className="whitespace-nowrap py-sm text-right font-mono text-mono-sm tabular-nums text-on-surface">
+                                {calculatedItem
+                                  ? formatCurrency(calculatedItem.subtotalCents, currency)
+                                  : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="flex flex-col gap-xs border-t border-border pt-md">
+                    {calculation.success ? (
+                      <>
+                        <div className="flex items-center justify-between gap-md">
+                          <span className="font-body text-body-sm text-on-surface-muted">
+                            Subtotal
+                          </span>
+                          <span className="font-mono text-mono-sm tabular-nums text-on-surface">
+                            {formatCurrency(calculation.subtotalCents, currency)}
+                          </span>
+                        </div>
+                        {calculation.discountCents > 0 ? (
+                          <div className="flex items-center justify-between gap-md">
+                            <span className="font-body text-body-sm text-on-surface-muted">
+                              Discount
+                            </span>
+                            <span className="font-mono text-mono-sm tabular-nums text-success">
+                              −{formatCurrency(calculation.discountCents, currency)}
+                            </span>
+                          </div>
+                        ) : null}
+                        <div className="flex items-center justify-between gap-md">
+                          <span className="font-body text-body-sm text-on-surface-muted">
+                            {taxLabel}
+                          </span>
+                          <span className="font-mono text-mono-sm tabular-nums text-on-surface">
+                            {formatCurrency(calculation.taxCents, currency)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-md border-t border-border pt-sm">
+                          <span className="font-title text-title-sm text-on-surface">
+                            Remaining Balance
+                          </span>
+                          <span className="font-mono text-mono-lg tabular-nums text-on-surface">
+                            {formatCurrency(calculation.totalCents, currency)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <p
+                        role="status"
+                        className="rounded border border-warning/20 bg-warning-tint px-md py-sm font-body text-body-sm text-on-warning-tint"
+                      >
+                        {calculation.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {notes ? (
+                    <div className="border-t border-border pt-md">
+                      <p className={cn(previewLineLabel, "mb-xs")}>Notes</p>
+                      <p className="whitespace-pre-line font-body text-body-sm text-on-surface-secondary">
+                        {notes}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  <p className="border-t border-border pt-md font-body text-body-sm text-on-surface-muted">
+                    Thank you for your business.
+                  </p>
+                </article>
+
+                {calculation.success ? (
+                  <p className="mt-md text-right font-body text-body-sm text-on-surface-muted">
+                    {calculation.items.length} line{" "}
+                    {calculation.items.length === 1 ? "item" : "items"} ·{" "}
+                    <span className="font-mono tabular-nums text-on-surface">
+                      {formatCurrency(calculation.totalCents, currency)}
+                    </span>
+                  </p>
                 ) : null}
-                <div className="mt-12 border-t border-slate-200 pt-4 text-[10px] text-slate-400">
-                  Thank you for your business.
-                </div>
               </div>
-              {calculation.success ? (
-                <p className="mt-3 text-right text-xs text-muted-foreground">
-                  {calculation.items.length} line {calculation.items.length === 1 ? "item" : "items"} ·{" "}
-                  {formatCurrency(calculation.totalCents, currency)}
-                </p>
-              ) : null}
             </aside>
           </div>
         </form>
-      </div>
-    </main>
-  );
-}
+      </main>
 
-function Field({
-  label,
-  name,
-  required = false,
-  className = "",
-  children,
-}: {
-  label: string;
-  name: string;
-  required?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={`space-y-2 ${className}`}>
-      <label htmlFor={name} className="text-sm font-medium">
-        {label}
-        {required ? <span className="text-destructive"> *</span> : null}
-      </label>
-      {children}
-    </div>
+      <DialogRoot open={finalizeOpen} onOpenChange={setFinalizeOpen}>
+        {finalizeOpen ? (
+          <DialogContent className="max-w-md p-0">
+            <div className="flex items-center justify-between border-b border-border px-xl py-lg">
+              <DialogHeader>
+                <DialogTitle>Finalize &amp; Send Invoice?</DialogTitle>
+                <DialogDescription className="sr-only">
+                  Confirm locking this invoice and emailing the payment link to the client.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="flex size-8 items-center justify-center rounded text-on-surface-muted transition-colors duration-state-change hover:bg-surface-secondary"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </DialogClose>
+            </div>
+            <div className="px-xl py-xl">
+              <p className="font-body text-body-md text-on-surface-secondary">
+                Issuing{" "}
+                <span className="font-mono text-mono-sm text-on-surface">{previewNumber}</span> for{" "}
+                <span className="font-mono text-mono-sm text-on-surface">
+                  {calculation.success
+                    ? formatCurrency(calculation.totalCents, currency)
+                    : "the calculated total"}
+                </span>{" "}
+                locks financial line items and emails a Stripe payment link to{" "}
+                <span className="font-semibold text-on-surface">
+                  {selectedClient?.email ?? "the client"}
+                </span>
+                .
+              </p>
+              {!calculation.success ? (
+                <p className="mt-md rounded border border-warning/20 bg-warning-tint px-md py-sm font-body text-body-sm text-on-warning-tint">
+                  {calculation.message}
+                </p>
+              ) : null}
+            </div>
+            <DialogFooter className="m-0 flex-row items-center justify-end gap-md border-t border-border bg-surface-secondary px-xl py-lg">
+              <DialogClose asChild>
+                <Button type="button" variant="outline" className="bg-surface" disabled={isPending}>
+                  Keep as Draft
+                </Button>
+              </DialogClose>
+              <Button
+                type="submit"
+                form="invoice-builder-form"
+                name="intent"
+                value="send"
+                disabled={formDisabled || !calculation.success}
+                onClick={() => window.setTimeout(() => setFinalizeOpen(false), 0)}
+              >
+                <Send aria-hidden="true" className="size-4" />
+                {isPending ? "Finalizing…" : "Finalize & Send"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        ) : null}
+      </DialogRoot>
+    </>
   );
 }
