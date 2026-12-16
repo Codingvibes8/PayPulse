@@ -1,15 +1,26 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCanManageDashboard } from "@/components/dashboard-permissions";
+import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useCanManageDashboard } from "@/components/dashboard-permissions";
 import { initialActionState } from "@/lib/action-state";
 import { resetDemoDataAction } from "./demo-data-actions";
 
 export function DemoDataSeeder() {
   const canManage = useCanManageDashboard();
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [state, formAction, isPending] = useActionState(
     resetDemoDataAction,
     initialActionState,
@@ -26,47 +37,96 @@ export function DemoDataSeeder() {
   }
 
   return (
-    <section className="rounded-lg border border-border bg-card p-6 shadow-[0_1px_0_0_rgba(26,28,26,0.06)] sm:p-8">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="font-display text-lg font-semibold">Demo data</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Reset the sample clients and invoices used for sales demos. Regular records are not
-            touched; emailed or payment-linked demo invoices are protected from reset.
-          </p>
-        </div>
-        <form
-          action={formAction}
-          onSubmit={(event) => {
-            if (
-              !window.confirm(
-                "Reset only the PayPulse demo records? Regular business records will be preserved.",
-              )
-            ) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <input type="hidden" name="confirm" value="yes" />
-          <Button type="submit" variant="outline" disabled={isPending}>
-            {isPending ? "Resetting demo data…" : "Reset demo data"}
+    <>
+      <section className="overflow-hidden rounded-lg border border-danger/30 bg-surface">
+        <header className="flex flex-col gap-md border-b border-border px-lg py-lg sm:flex-row sm:items-center sm:justify-between lg:px-xl">
+          <div>
+            <h2 className="font-headline text-headline-sm text-danger">Demo data</h2>
+            <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+              Reset sample clients, invoices, and payment logs to the clean B2B demo dataset.
+              Regular business records are not touched.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-10 shrink-0 self-start px-lg sm:self-auto"
+            disabled={isPending}
+            onClick={() => setOpen(true)}
+          >
+            Reset and seed demo data
           </Button>
-        </form>
-      </div>
-      {state.status !== "idle" ? (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={`mt-4 text-sm ${
-            state.status === "error"
-              ? "text-destructive"
-              : state.status === "warning"
-                ? "text-warning"
-                : "text-success"
-          }`}
-        >
-          {state.message}
-        </p>
-      ) : null}
-    </section>
+        </header>
+
+        {state.status === "success" ? (
+          <div
+            role="status"
+            className="flex items-center gap-sm bg-success-tint px-lg py-md text-on-success-tint lg:px-xl"
+          >
+            <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+            <span className="font-body text-body-sm">{state.message}</span>
+          </div>
+        ) : null}
+        {state.status === "error" || state.status === "warning" ? (
+          <div
+            role={state.status === "error" ? "alert" : "status"}
+            className={
+              state.status === "error"
+                ? "bg-danger-tint px-lg py-md text-on-danger-tint lg:px-xl"
+                : "bg-warning-tint px-lg py-md text-on-warning-tint lg:px-xl"
+            }
+          >
+            <span className="font-body text-body-sm">{state.message}</span>
+          </div>
+        ) : null}
+      </section>
+
+      <DialogRoot open={open} onOpenChange={setOpen}>
+        {open ? (
+          <DialogContent
+            role="alertdialog"
+            className="max-w-md p-0"
+            aria-describedby="reset-demo-description"
+          >
+            <form action={formAction}>
+              <input type="hidden" name="confirm" value="yes" />
+              <div className="px-xl pb-xl pt-xl">
+                <DialogHeader>
+                  <DialogTitle>Reset workspace data?</DialogTitle>
+                  <DialogDescription
+                    id="reset-demo-description"
+                    className="mt-sm font-body text-body-md text-on-surface-secondary"
+                  >
+                    This permanently replaces the demo invoices, clients, and activity logs with
+                    the default demo dataset. Regular business records are preserved.
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
+              <DialogFooter className="m-0 flex-row items-center justify-end gap-md border-t border-border bg-surface-secondary px-xl py-lg">
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 px-lg"
+                    disabled={isPending}
+                  >
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  className="h-10 px-lg"
+                  disabled={isPending}
+                  onClick={() => window.setTimeout(() => setOpen(false), 0)}
+                >
+                  {isPending ? "Resetting…" : "Reset & seed"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        ) : null}
+      </DialogRoot>
+    </>
   );
 }
