@@ -193,7 +193,7 @@ export function isSupportedCurrency(currency: string): boolean {
   }
 }
 
-export function formatCurrency(cents: number, currency: string): string {
+export function formatCurrency(cents: number | bigint, currency: string): string {
   if (!isSupportedCurrency(currency)) {
     throw new Error(`Unsupported two-decimal currency: ${currency}`);
   }
@@ -231,7 +231,7 @@ export function formatCurrency(cents: number, currency: string): string {
     .join("");
 }
 
-export function formatCentsInput(cents: number): string {
+export function formatCentsInput(cents: number | bigint): string {
   const amount = BigInt(cents);
   const whole = amount / BigInt(100);
   const fraction = (amount % BigInt(100)).toString().padStart(2, "0");

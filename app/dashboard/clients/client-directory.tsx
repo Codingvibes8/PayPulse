@@ -117,6 +117,11 @@ export function ClientDirectory({ clients, query, paymentTerm }: ClientDirectory
                   <td className="px-5 py-4">
                     <p className="font-medium text-foreground">{client.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{client.email}</p>
+                    {client.isDemo ? (
+                      <span className="mt-2 inline-flex rounded bg-secondary px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary-foreground">
+                        Demo
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-5 py-4 text-muted-foreground">
                     {client.contactName || "—"}
@@ -127,7 +132,9 @@ export function ClientDirectory({ clients, query, paymentTerm }: ClientDirectory
                     </span>
                   </td>
                   <td className="px-5 py-4">
-                    {client.stripeSyncStatus === "SYNCED" && client.stripeCustomerId ? (
+                    {client.isDemo ? (
+                      <span className="text-xs text-muted-foreground">Sample record</span>
+                    ) : client.stripeSyncStatus === "SYNCED" && client.stripeCustomerId ? (
                       <span className="inline-flex items-center gap-2 text-xs font-medium text-success">
                         <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
                         Synced
@@ -140,7 +147,7 @@ export function ClientDirectory({ clients, query, paymentTerm }: ClientDirectory
                     )}
                   </td>
                   <td className="px-5 py-4">
-                    {canManage ? (
+                    {canManage && !client.isDemo ? (
                       <div className="flex items-center justify-end gap-1">
                         <ClientSheet
                           client={client}
@@ -152,6 +159,10 @@ export function ClientDirectory({ clients, query, paymentTerm }: ClientDirectory
                         />
                         <DeleteClientButton clientId={client.id} clientName={client.name} />
                       </div>
+                    ) : client.isDemo ? (
+                      <span className="block text-right text-xs text-muted-foreground">
+                        Demo record · read only
+                      </span>
                     ) : (
                       <span className="block text-right text-xs text-muted-foreground">Read only</span>
                     )}

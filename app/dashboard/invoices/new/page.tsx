@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { clients, workspaceSettings } from "@/db/schema";
 import { isSupportedCurrency } from "@/lib/invoice-calculations";
@@ -30,7 +30,11 @@ export default async function NewInvoicePage() {
     );
   }
 
-  const clientRows = await db.select().from(clients).orderBy(asc(clients.name));
+  const clientRows = await db
+    .select()
+    .from(clients)
+    .where(eq(clients.isDemo, false))
+    .orderBy(asc(clients.name));
 
   if (clientRows.length === 0) {
     return (

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { workspaceSettings } from "@/db/schema";
 import type { ActionState } from "@/lib/action-state";
 import { canManageDashboard } from "@/lib/auth";
+import { isSupportedCurrency } from "@/lib/invoice-calculations";
 
 const optionalText = (maxLength: number) =>
   z.preprocess(
@@ -32,7 +33,11 @@ const workspaceSettingsFormSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Enter a three-letter currency code, such as USD."),
+    .regex(/^[A-Z]{3}$/, "Enter a three-letter currency code, such as USD.")
+    .refine(
+      isSupportedCurrency,
+      "Use a supported currency with two minor-unit digits, such as USD, EUR, or CAD.",
+    ),
   invoicePrefix: z
     .string()
     .trim()

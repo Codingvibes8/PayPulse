@@ -302,7 +302,11 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
 
             <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
               <h2 className="font-display text-lg font-semibold">Delivery</h2>
-              {invoice.status === "DRAFT" ? (
+              {invoice.isDemo ? (
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  This is sample data. No email or payment reminder has been sent.
+                </p>
+              ) : invoice.status === "DRAFT" ? (
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   This draft has not been finalized or emailed.
                 </p>
@@ -321,6 +325,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
                   status={invoice.status}
                   creditableCents={creditableCents}
                   emailSentAt={invoice.emailSentAt?.toISOString() ?? null}
+                  isDemo={invoice.isDemo}
                 />
               </div>
               {workspace?.companyName ? (

@@ -74,6 +74,11 @@ export default async function InvoicesPage() {
                         <p className="mt-1 text-xs text-muted-foreground">
                           {formatCurrency(invoice.totalCents, invoice.currency)} total
                         </p>
+                        {invoice.isDemo ? (
+                          <span className="mt-2 inline-flex rounded bg-secondary px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary-foreground">
+                            Demo
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-5 py-4">
                         <p className="font-medium">{client.name}</p>

@@ -96,6 +96,10 @@ async function deliverInvoiceEmail(invoiceId: string): Promise<ActionState> {
       return { status: "error", message: "This invoice is not finalized and cannot be emailed." };
     }
 
+    if (record.invoice.isDemo) {
+      return { status: "error", message: "Demo invoices cannot be emailed to clients." };
+    }
+
     if (record.invoice.emailSentAt) {
       return {
         status: "success",
@@ -237,6 +241,10 @@ export async function saveInvoiceAction(
         throw new InvoiceActionError("The selected client no longer exists. Refresh and try again.");
       }
 
+      if (client.isDemo) {
+        throw new InvoiceActionError("Demo clients cannot be used for new invoices.");
+      }
+
       const [existing] = parsed.data.id
         ? await tx
             .select()
@@ -248,6 +256,10 @@ export async function saveInvoiceAction(
 
       if (parsed.data.id && !existing) {
         throw new InvoiceActionError("This invoice no longer exists. Refresh and try again.");
+      }
+
+      if (existing?.isDemo) {
+        throw new InvoiceActionError("Demo invoices are read-only and cannot be edited.");
       }
 
       if (existing && existing.status !== "DRAFT") {

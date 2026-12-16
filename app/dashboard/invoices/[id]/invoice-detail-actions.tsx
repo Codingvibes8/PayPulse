@@ -15,6 +15,7 @@ type InvoiceDetailActionsProps = {
   status: string;
   creditableCents: number;
   emailSentAt: string | null;
+  isDemo: boolean;
 };
 
 export function InvoiceDetailActions({
@@ -22,6 +23,7 @@ export function InvoiceDetailActions({
   status,
   creditableCents,
   emailSentAt,
+  isDemo,
 }: InvoiceDetailActionsProps) {
   const canManage = useCanManageDashboard();
   const router = useRouter();
@@ -43,6 +45,14 @@ export function InvoiceDetailActions({
 
   if (!canManage) {
     return null;
+  }
+
+  if (isDemo) {
+    return (
+      <p className="mt-4 rounded-md bg-secondary px-3 py-2 text-xs leading-5 text-secondary-foreground">
+        Sample invoice · read-only · client email and online payment are disabled.
+      </p>
+    );
   }
 
   const canIssueCredit = status !== "DRAFT" && status !== "VOID" && creditableCents > 0;

@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { workspaceSettings } from "@/db/schema";
+import { DemoDataSeeder } from "./demo-data-seeder";
 import { SettingsForm } from "./settings-form";
 
 export default async function SettingsPage() {
@@ -26,6 +27,9 @@ export default async function SettingsPage() {
         ) : null}
         <div className="mt-8">
           <SettingsForm settings={workspace} />
+        </div>
+        <div className="mt-6">
+          <DemoDataSeeder />
         </div>
       </div>
     </main>

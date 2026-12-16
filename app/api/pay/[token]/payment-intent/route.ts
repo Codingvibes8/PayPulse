@@ -49,6 +49,13 @@ export async function POST(request: Request, { params }: PaymentIntentRouteProps
         return { error: "Invoice not found.", status: 404 as const };
       }
 
+      if (invoice.isDemo) {
+        return {
+          error: "Online payment is disabled for demo invoices.",
+          status: 409 as const,
+        };
+      }
+
       if (!isSupportedCurrency(invoice.currency)) {
         return { error: "This invoice currency cannot be processed online.", status: 409 as const };
       }

@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -28,6 +28,8 @@ const clientFormSchema = z.object({
 
 const clientIdSchema = z.string().uuid();
 
+class DemoClientError extends Error {}
+
 function readClientForm(formData: FormData) {
   return clientFormSchema.safeParse({
     id: formData.get("id"),
@@ -52,13 +54,25 @@ async function saveClientRecord(id: string, values: z.output<typeof clientFormSc
   };
 
   if (values.id) {
-    const [existing] = await db.select({ id: clients.id }).from(clients).where(eq(clients.id, id)).limit(1);
+    const [existing] = await db
+      .select({ id: clients.id, isDemo: clients.isDemo })
+      .from(clients)
+      .where(eq(clients.id, id))
+      .limit(1);
 
     if (!existing) {
       return null;
     }
 
-    const [updated] = await db.update(clients).set(fields).where(eq(clients.id, id)).returning();
+    if (existing.isDemo) {
+      throw new DemoClientError("Demo clients are read-only and cannot be changed.");
+    }
+
+    const [updated] = await db
+      .update(clients)
+      .set(fields)
+      .where(and(eq(clients.id, id), eq(clients.isDemo, false)))
+      .returning();
     return updated ?? null;
   }
 
@@ -71,7 +85,7 @@ async function syncAndPersistStripeId(client: typeof clients.$inferSelect) {
   const [updated] = await db
     .update(clients)
     .set({ stripeCustomerId, stripeSyncStatus: "SYNCED" })
-    .where(eq(clients.id, client.id))
+    .where(and(eq(clients.id, client.id), eq(clients.isDemo, false)))
     .returning({ id: clients.id });
 
   if (!updated) {
@@ -99,6 +113,10 @@ export async function saveClientAction(
   try {
     client = await saveClientRecord(id, parsed.data);
   } catch (error) {
+    if (error instanceof DemoClientError) {
+      return { status: "error", message: error.message };
+    }
+
     console.error("Failed to save client in PayPulse.", error instanceof Error ? error.message : "Unknown database error.");
     return { status: "error", message: "Unable to save the client. Try again." };
   }
@@ -139,6 +157,30 @@ export async function deleteClientAction(
     return { status: "error", message: "The client ID is invalid. Refresh and try again." };
   }
 
+  let client: { isDemo: boolean } | undefined;
+
+  try {
+    [client] = await db
+      .select({ isDemo: clients.isDemo })
+      .from(clients)
+      .where(eq(clients.id, parsedId.data))
+      .limit(1);
+  } catch (error) {
+    console.error(
+      "Failed to verify client demo status before deletion.",
+      error instanceof Error ? error.message : "Unknown database error.",
+    );
+    return { status: "error", message: "Unable to verify this client. Try again." };
+  }
+
+  if (!client) {
+    return { status: "error", message: "This client no longer exists." };
+  }
+
+  if (client.isDemo) {
+    return { status: "error", message: "Demo clients are read-only and cannot be deleted." };
+  }
+
   let linkedInvoice: { id: string } | undefined;
 
   try {
@@ -165,7 +207,7 @@ export async function deleteClientAction(
   try {
     const [deleted] = await db
       .delete(clients)
-      .where(eq(clients.id, parsedId.data))
+      .where(and(eq(clients.id, parsedId.data), eq(clients.isDemo, false)))
       .returning({ id: clients.id });
 
     if (!deleted) {

@@ -50,7 +50,11 @@ export default async function EditInvoicePage({ params }: EditInvoicePageProps) 
   }
 
   const [clientRows, items] = await Promise.all([
-    db.select().from(clients).orderBy(asc(clients.name)),
+    db
+      .select()
+      .from(clients)
+      .where(eq(clients.isDemo, false))
+      .orderBy(asc(clients.name)),
     db
       .select()
       .from(invoiceItems)

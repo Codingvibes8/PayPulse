@@ -228,7 +228,11 @@ export default async function PublicInvoicePage({
               </p>
             ) : null}
 
-            {balanceDueCents === 0 || invoice.status === "PAID" ? (
+            {invoice.isDemo ? (
+              <p className="mt-6 rounded-md bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+                This is sample data. Online payments are disabled for demo invoices.
+              </p>
+            ) : balanceDueCents === 0 || invoice.status === "PAID" ? (
               <p className="mt-6 rounded-md bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
                 This invoice has been paid or has no remaining balance.
               </p>

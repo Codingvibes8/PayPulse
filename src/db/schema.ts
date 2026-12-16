@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -62,6 +63,7 @@ export const clients = pgTable(
     taxId: text("tax_id"),
     stripeCustomerId: text("stripe_customer_id"),
     stripeSyncStatus: stripeSyncStatusEnum("stripe_sync_status").notNull().default("PENDING"),
+    isDemo: boolean("is_demo").notNull().default(false),
     paymentTerms: paymentTermsEnum("payment_terms").notNull().default("NET_30"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -94,6 +96,7 @@ export const invoices = pgTable(
     emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
     stripePaymentIntentAttempt: integer("stripe_payment_intent_attempt").notNull().default(0),
+    isDemo: boolean("is_demo").notNull().default(false),
     voidReason: text("void_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
