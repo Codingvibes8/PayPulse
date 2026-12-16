@@ -1,39 +1,229 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download, Pencil, Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  Ban,
+  CheckCircle2,
+  FilePenLine,
+  Mail,
+  ReceiptText,
+  RotateCcw,
+  Send,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { z } from "zod";
-import { activityEventTypeEnum } from "@/db/schema";
+import type { activityEventTypeEnum, Client } from "@/db/schema";
 import {
   calculateInvoice,
   formatCurrency,
   formatCentsInput,
+  formatQuantityForDisplay,
   isSupportedCurrency,
 } from "@/lib/invoice-calculations";
 import { getInvoiceDetails } from "@/lib/invoice-data";
-import { InvoiceDetailActions } from "./invoice-detail-actions";
+import { requireDashboardAccess } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+import { InvoiceDetailActions, RetryEmailForm } from "./invoice-detail-actions";
+import { PublicLinkBox } from "./public-link-box";
 
 type InvoiceDetailPageProps = {
   params: Promise<{ id: string }>;
 };
 
+type ActivityEventType = (typeof activityEventTypeEnum.enumValues)[number];
+
+const PAYMENT_TERM_LABELS: Record<Client["paymentTerms"], string> = {
+  NET_7: "Net 7",
+  NET_15: "Net 15",
+  NET_30: "Net 30",
+};
+
 function displayDate(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(`${value}T00:00:00.000Z`);
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }
 
-function activityLabel(eventType: (typeof activityEventTypeEnum.enumValues)[number]): string {
-  const labels: Record<(typeof activityEventTypeEnum.enumValues)[number], string> = {
-    CREATED: "Invoice created",
-    SENT: "Invoice finalized",
-    PAYMENT_RECEIVED: "Payment received",
-    PAYMENT_REFUNDED: "Payment refunded",
-    CREDIT_NOTE_ISSUED: "Credit note issued",
-    DUNNING_SENT: "Payment reminder sent",
-    VOIDED: "Invoice voided",
-  };
+function displayDateTime(value: Date): string {
+  const date = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(value);
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(value);
+  return `${date} at ${time}`;
+}
 
-  return labels[eventType];
+function paymentLink(token: string): string {
+  const path = `/pay/${encodeURIComponent(token)}`;
+  const appUrl = process.env.APP_URL;
+  if (!appUrl) return path;
+  try {
+    return `${new URL(appUrl).origin}${path}`;
+  } catch {
+    return path;
+  }
+}
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  CARD: "Card payment",
+  ACH: "US Bank Account (ACH)",
+  MANUAL: "Manual payment",
+};
+
+function metadataAmount(metadata: Record<string, unknown>, key: string): number | null {
+  const value = metadata[key];
+  if (typeof value === "number" && Number.isSafeInteger(value)) return value;
+  if (typeof value === "string" && /^\d+$/.test(value)) {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function metadataText(metadata: Record<string, unknown>, key: string): string | null {
+  const value = metadata[key];
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
+const activityIcons: Record<ActivityEventType, { icon: LucideIcon; className: string }> = {
+  CREATED: { icon: FilePenLine, className: "text-on-surface-muted" },
+  SENT: { icon: Send, className: "text-primary" },
+  PAYMENT_RECEIVED: { icon: CheckCircle2, className: "text-success" },
+  PAYMENT_REFUNDED: { icon: RotateCcw, className: "text-warning" },
+  CREDIT_NOTE_ISSUED: { icon: ReceiptText, className: "text-warning" },
+  DUNNING_SENT: { icon: Mail, className: "text-warning" },
+  VOIDED: { icon: Ban, className: "text-danger" },
+};
+
+function ActivityDescription({
+  entry,
+  currency,
+  clientEmail,
+}: {
+  entry: {
+    eventType: ActivityEventType;
+    metadataJson: Record<string, unknown>;
+  };
+  currency: string;
+  clientEmail: string;
+}) {
+  const metadata = entry.metadataJson;
+
+  switch (entry.eventType) {
+    case "CREATED":
+      return <>Invoice created as Draft</>;
+    case "SENT":
+      return <>Invoice sent to {clientEmail}</>;
+    case "PAYMENT_RECEIVED": {
+      const amountCents = metadataAmount(metadata, "amountCents");
+      const method = metadataText(metadata, "method");
+      const label =
+        method === "ACH"
+          ? "ACH payment received"
+          : method === "CARD"
+            ? "Card payment received"
+            : "Manual payment received";
+      return (
+        <>
+          {label}
+          {amountCents !== null ? (
+            <>
+              {" "}
+              (<span className="font-mono">{formatCurrency(amountCents, currency)}</span>)
+            </>
+          ) : null}
+        </>
+      );
+    }
+    case "PAYMENT_REFUNDED": {
+      const refundedCents = metadataAmount(metadata, "refundedCents");
+      return (
+        <>
+          Payment refunded
+          {refundedCents !== null ? (
+            <>
+              {" "}
+              (<span className="font-mono">{formatCurrency(refundedCents, currency)}</span>)
+            </>
+          ) : null}
+        </>
+      );
+    }
+    case "CREDIT_NOTE_ISSUED": {
+      const amountCents = metadataAmount(metadata, "amountCents");
+      return (
+        <>
+          Credit note issued
+          {amountCents !== null ? (
+            <>
+              {" "}
+              (−<span className="font-mono">{formatCurrency(amountCents, currency)}</span>)
+            </>
+          ) : null}
+        </>
+      );
+    }
+    case "DUNNING_SENT":
+      return <>Payment reminder sent</>;
+    case "VOIDED":
+      return <>Invoice voided</>;
+  }
+}
+
+function SummaryRow({
+  label,
+  amount,
+  currency,
+  tone = "muted",
+  emphasis = false,
+}: {
+  label: string;
+  amount: number;
+  currency: string;
+  tone?: "muted" | "default" | "success";
+  emphasis?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-md",
+        emphasis && "border-t border-border pt-sm",
+      )}
+    >
+      <span
+        className={cn(
+          emphasis
+            ? "font-title text-title-md text-on-surface"
+            : "font-body text-body-sm text-on-surface-muted",
+        )}
+      >
+        {label}
+      </span>
+      <span
+        className={cn(
+          "font-mono tabular-nums",
+          emphasis
+            ? "text-mono-lg text-on-surface"
+            : tone === "success"
+              ? "text-mono-md text-success"
+              : tone === "default"
+                ? "text-mono-md text-on-surface"
+                : "text-mono-md text-on-surface-muted",
+        )}
+      >
+        {formatCurrency(amount, currency)}
+      </span>
+    </div>
+  );
 }
 
 export default async function InvoiceDetailPage({ params }: InvoiceDetailPageProps) {
@@ -44,7 +234,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
     notFound();
   }
 
-  const details = await getInvoiceDetails(id);
+  const [details, user] = await Promise.all([getInvoiceDetails(id), requireDashboardAccess()]);
 
   if (!details) {
     notFound();
@@ -52,10 +242,12 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
 
   if (!isSupportedCurrency(details.invoice.currency)) {
     return (
-      <main className="min-h-screen bg-background px-6 py-10 text-foreground sm:px-10">
-        <div className="mx-auto max-w-3xl rounded-lg border border-border bg-card p-6">
-          <h1 className="font-display text-xl font-semibold">Invoice currency is unsupported</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+      <main className="min-h-screen bg-background p-lg text-foreground lg:p-2xl">
+        <div className="mx-auto max-w-2xl rounded-lg border border-border bg-surface p-xl">
+          <h1 className="font-headline text-headline-lg text-on-surface">
+            Invoice currency is unsupported
+          </h1>
+          <p className="mt-xs font-body text-body-md text-on-surface-muted">
             This invoice cannot be formatted as a two-decimal currency.
           </p>
         </div>
@@ -63,8 +255,20 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
     );
   }
 
-  const { invoice, client, workspace, items, credits, activity, creditTotalCents, balanceDueCents, creditableCents } =
-    details;
+  const canManage = user.publicMetadata.role !== "viewer";
+  const {
+    invoice,
+    client,
+    workspace,
+    items,
+    credits,
+    activity,
+    payments,
+    creditTotalCents,
+    balanceDueCents,
+    creditableCents,
+  } = details;
+
   const calculatedLines = calculateInvoice({
     items: items.map((item) => ({
       description: item.description,
@@ -77,289 +281,427 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
   const lineAmounts = new Map(
     items.map((item, index) => {
       const calculated = calculatedLines.success ? calculatedLines.items[index] : undefined;
-      return [item.id, calculated ? calculated.subtotalCents + calculated.taxCents : 0];
+      return [
+        item.id,
+        {
+          subtotalCents: calculated?.subtotalCents ?? item.unitPriceCents * Number(item.quantity),
+          taxCents: calculated?.taxCents ?? 0,
+        },
+      ];
     }),
   );
-  const sortedActivity = activity.sort(
+
+  const sortedActivity = [...activity].sort(
     (first, second) => second.createdAt.getTime() - first.createdAt.getTime(),
   );
+  const showPublicLink =
+    Boolean(invoice.publicToken) && invoice.status !== "DRAFT" && invoice.status !== "VOID";
+  const sortedPayments = [...payments].sort(
+    (first, second) => second.paidAt.getTime() - first.paidAt.getTime(),
+  );
 
   return (
-    <main className="min-h-screen bg-background px-6 py-8 text-foreground sm:px-10">
-      <div className="mx-auto w-full max-w-6xl">
-        <Link
-          href="/dashboard/invoices"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Invoices
-        </Link>
-        <header className="mt-6 flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">Invoice</p>
-              <span className="rounded bg-surface-container px-2 py-1 text-xs font-medium text-on-surface-variant">
-                {invoice.status}
-              </span>
+    <>
+      <InvoiceDetailActions
+        invoiceId={invoice.id}
+        invoiceNumber={invoice.invoiceNumber}
+        clientName={client.name}
+        status={invoice.status}
+        currency={invoice.currency}
+        balanceDueCents={balanceDueCents}
+        amountPaidCents={invoice.amountPaidCents}
+        creditableCents={creditableCents}
+        isDemo={invoice.isDemo}
+        canManage={canManage}
+      />
+
+      <main className="grid grid-cols-1 items-start gap-lg p-lg lg:gap-2xl lg:p-2xl xl:grid-cols-12">
+        {/* Left: final read-only invoice document */}
+        <section className="flex min-w-0 flex-col gap-xl rounded-lg border border-border bg-surface p-lg sm:p-xl lg:col-span-12 lg:p-2xl xl:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-lg border-b border-border pb-xl">
+            <div className="min-w-0">
+              <div className="mb-sm flex items-center gap-sm">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-primary text-on-primary">
+                  <Zap aria-hidden="true" className="size-4" />
+                </span>
+                <span className="font-title text-title-md text-on-surface">
+                  {workspace?.companyName ?? "Your company"}
+                </span>
+              </div>
+              <p className="whitespace-pre-line font-body text-body-sm text-on-surface-muted">
+                {workspace?.address || "Business address"}
+                {workspace?.taxId ? (
+                  <>
+                    {" · "}
+                    Tax ID: {workspace.taxId}
+                  </>
+                ) : null}
+              </p>
             </div>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{invoice.invoiceNumber}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Billed to {client.name} · Issued {displayDate(invoice.issueDate)}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <a href={`/api/invoices/${invoice.id}/pdf`}>
-                <Download aria-hidden="true" className="size-4" />
-                Download PDF
-              </a>
-            </Button>
-            {invoice.status === "DRAFT" ? (
-              <Button asChild>
-                <Link href={`/dashboard/invoices/${invoice.id}/edit`}>
-                  <Pencil aria-hidden="true" className="size-4" />
-                  Edit draft
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-        </header>
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.8fr)]">
-          <section className="space-y-6">
-            <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-5">
-                <div>
-                  <h2 className="font-display text-lg font-semibold">Invoice details</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{client.email}</p>
-                  {client.billingAddress ? (
-                    <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted-foreground">
-                      {client.billingAddress}
-                    </p>
-                  ) : null}
-                </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Issue date</dt>
-                    <dd className="mt-1 font-medium">{displayDate(invoice.issueDate)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Due date</dt>
-                    <dd className="mt-1 font-medium">{displayDate(invoice.dueDate)}</dd>
-                  </div>
-                  {invoice.poNumber ? (
-                    <div className="col-span-2">
-                      <dt className="text-xs text-muted-foreground">PO number</dt>
-                      <dd className="mt-1 font-medium">{invoice.poNumber}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </div>
-
-              <div className="mt-6 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="border-y border-border bg-surface-container-low text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="px-3 py-3 font-medium">Description</th>
-                      <th scope="col" className="px-3 py-3 text-right font-medium">Qty</th>
-                      <th scope="col" className="px-3 py-3 text-right font-medium">Unit price</th>
-                      <th scope="col" className="px-3 py-3 text-right font-medium">Tax</th>
-                      <th scope="col" className="px-3 py-3 text-right font-medium">Line total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {items.map((item) => (
-                      <tr key={item.id}>
-                        <td className="px-3 py-4 font-medium">{item.description}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">{item.quantity}</td>
-                        <td className="px-3 py-4 text-right tabular-nums">
-                          {formatCurrency(item.unitPriceCents, invoice.currency)}
-                        </td>
-                        <td className="px-3 py-4 text-right text-muted-foreground tabular-nums">
-                          {(item.taxRateBps / 100).toFixed(2)}%
-                        </td>
-                        <td className="px-3 py-4 text-right font-medium tabular-nums">
-                          {formatCurrency(lineAmounts.get(item.id) ?? 0, invoice.currency)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {invoice.notes ? (
-                <div className="mt-5 border-t border-border pt-5">
-                  <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notes</h3>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-6">{invoice.notes}</p>
-                </div>
+            <div className="text-right">
+              <p className="font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
+                Invoice
+              </p>
+              <p className="mt-xs font-mono text-mono-lg tabular-nums text-on-surface">
+                {invoice.invoiceNumber}
+              </p>
+              {invoice.poNumber ? (
+                <p className="mt-xs font-mono text-mono-sm text-on-surface-muted">
+                  {invoice.poNumber}
+                </p>
               ) : null}
             </div>
+          </div>
 
-            {credits.length ? (
-              <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
-                <h2 className="font-display text-lg font-semibold">Credit notes</h2>
-                <div className="mt-4 divide-y divide-border">
-                  {credits.map((credit) => (
-                    <div key={credit.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                      <div>
-                        <p className="text-sm font-medium">{credit.reason}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">{displayDate(credit.createdAt)}</p>
-                      </div>
-                      <p className="text-sm font-medium tabular-nums">
-                        −{formatCurrency(credit.amountCents, invoice.currency)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
+          <div className="grid grid-cols-1 gap-lg sm:grid-cols-2">
+            <div className="min-w-0">
+              <p className="mb-xs font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
+                Bill To
+              </p>
+              <p className="font-title text-title-sm text-on-surface">{client.name}</p>
+              <p className="mt-xs whitespace-pre-line font-body text-body-sm text-on-surface-muted">
+                {[
+                  client.contactName ? `${client.contactName} · ${client.email}` : client.email,
+                  client.billingAddress,
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+              </p>
+              {client.taxId ? (
+                <p className="mt-xs font-mono text-mono-sm text-on-surface-muted">
+                  Tax ID: {client.taxId}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-xs font-body text-body-sm text-on-surface-muted sm:text-right">
+              <p>
+                Issued:{" "}
+                <span className="font-mono text-on-surface">
+                  {displayDate(invoice.issueDate)}
+                </span>
+              </p>
+              <p>
+                Due:{" "}
+                <span
+                  className={cn(
+                    "font-mono",
+                    invoice.status === "OVERDUE" ? "text-overdue" : "text-on-surface",
+                  )}
+                >
+                  {displayDate(invoice.dueDate)}
+                </span>
+              </p>
+              <p>
+                Terms:{" "}
+                <span className="text-on-surface">
+                  {PAYMENT_TERM_LABELS[client.paymentTerms]}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] border-collapse text-left">
+              <thead className="border-y border-border bg-surface-secondary">
+                <tr>
+                  <th scope="col" className="px-md py-sm">
+                    <span className="font-label text-label-sm text-on-surface-secondary">
+                      Description
+                    </span>
+                  </th>
+                  <th scope="col" className="px-md py-sm text-right">
+                    <span className="font-label text-label-sm text-on-surface-secondary">
+                      Qty
+                    </span>
+                  </th>
+                  <th scope="col" className="px-md py-sm text-right">
+                    <span className="font-label text-label-sm text-on-surface-secondary">
+                      Rate
+                    </span>
+                  </th>
+                  <th scope="col" className="px-md py-sm text-right">
+                    <span className="font-label text-label-sm text-on-surface-secondary">
+                      Amount
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {items.map((item) => {
+                  const amount = lineAmounts.get(item.id) ?? { subtotalCents: 0, taxCents: 0 };
+                  return (
+                    <tr key={item.id} className="align-top">
+                      <td className="px-md py-md">
+                        <p className="font-body text-body-md text-on-surface">
+                          {item.description}
+                        </p>
+                        {item.taxRateBps > 0 ? (
+                          <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                            Tax {(item.taxRateBps / 100).toFixed(2)}% ·{" "}
+                            {formatCurrency(amount.taxCents, invoice.currency)}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm text-on-surface-muted">
+                        {formatQuantityForDisplay(item.quantity)}
+                      </td>
+                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm tabular-nums text-on-surface-muted">
+                        {formatCurrency(item.unitPriceCents, invoice.currency)}
+                      </td>
+                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm tabular-nums text-on-surface">
+                        {formatCurrency(amount.subtotalCents, invoice.currency)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="ml-auto flex w-full max-w-xs flex-col gap-xs border-t border-border pt-lg">
+            <SummaryRow
+              label="Subtotal"
+              amount={invoice.subtotalCents}
+              currency={invoice.currency}
+            />
+            {invoice.discountCents > 0 ? (
+              <SummaryRow
+                label="Discount"
+                amount={-invoice.discountCents}
+                currency={invoice.currency}
+                tone="success"
+              />
             ) : null}
+            <SummaryRow label="Tax" amount={invoice.taxCents} currency={invoice.currency} />
+            <SummaryRow
+              label="Total"
+              amount={invoice.totalCents}
+              currency={invoice.currency}
+              tone="default"
+            />
+            {invoice.amountPaidCents > 0 ? (
+              <SummaryRow
+                label="Amount paid"
+                amount={-invoice.amountPaidCents}
+                currency={invoice.currency}
+                tone="success"
+              />
+            ) : null}
+            {creditTotalCents > 0 ? (
+              <SummaryRow
+                label="Credits"
+                amount={-creditTotalCents}
+                currency={invoice.currency}
+                tone="success"
+              />
+            ) : null}
+            <SummaryRow
+              label="Remaining balance"
+              amount={balanceDueCents}
+              currency={invoice.currency}
+              emphasis
+            />
+          </div>
 
-            <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-lg font-semibold">Activity</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Invoice changes and adjustments.</p>
-                </div>
-                <Send aria-hidden="true" className="mt-1 size-4 text-muted-foreground" />
-              </div>
-              {sortedActivity.length ? (
-                <ol className="mt-5 space-y-0">
-                  {sortedActivity.map((entry, index) => {
-                    const metadata = entry.metadataJson;
-                    const creditReason =
-                      entry.eventType === "CREDIT_NOTE_ISSUED" &&
-                      typeof metadata.reason === "string"
-                        ? metadata.reason
-                        : null;
-                    const creditAmount =
-                      entry.eventType === "CREDIT_NOTE_ISSUED" &&
-                      typeof metadata.amountCents === "number"
-                        ? metadata.amountCents
-                        : null;
+          {invoice.notes ? (
+            <div className="border-t border-border pt-lg">
+              <p className="mb-xs font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
+                Notes
+              </p>
+              <p className="whitespace-pre-line font-body text-body-sm text-on-surface-secondary">
+                {invoice.notes}
+              </p>
+            </div>
+          ) : null}
 
-                    return (
-                      <li key={entry.id} className="relative flex gap-4 pb-5 last:pb-0">
-                        <div className="flex w-3 flex-col items-center">
-                          <span className="mt-1.5 size-2 rounded-full bg-primary" />
-                          {index < sortedActivity.length - 1 ? (
-                            <span className="mt-1 w-px flex-1 bg-border" />
-                          ) : null}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                            <p className="text-sm font-medium">{activityLabel(entry.eventType)}</p>
-                            <time className="text-xs text-muted-foreground">
-                              {new Intl.DateTimeFormat(undefined, {
-                                dateStyle: "medium",
-                                timeStyle: "short",
-                              }).format(entry.createdAt)}
-                            </time>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground">By {entry.actor}</p>
-                          {creditReason ? (
-                            <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                              {creditReason}
-                              {creditAmount !== null
-                                ? ` · ${formatCurrency(creditAmount, invoice.currency)}`
-                                : ""}
-                            </p>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
+          {showPublicLink && invoice.publicToken ? (
+            <PublicLinkBox url={paymentLink(invoice.publicToken)} />
+          ) : invoice.status === "DRAFT" ? (
+            <div className="rounded border border-border bg-surface-secondary p-md">
+              <p className="font-label text-label-sm text-on-surface-secondary">
+                Public payment link
+              </p>
+              <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                A secure payment link is generated when this draft is finalized and sent.
+              </p>
+            </div>
+          ) : null}
+        </section>
+
+        {/* Right: payments, credit notes, activity timeline */}
+        <aside className="flex min-w-0 flex-col gap-lg lg:gap-2xl xl:col-span-5">
+          <section className="overflow-hidden rounded-lg border border-border bg-surface">
+            <header className="flex flex-wrap items-center justify-between gap-md border-b border-border px-lg py-lg lg:px-xl">
+              <h2 className="font-headline text-headline-sm text-on-surface">Payments</h2>
+              <span className="font-mono text-mono-sm tabular-nums text-success">
+                {formatCurrency(invoice.amountPaidCents, invoice.currency)} received
+              </span>
+            </header>
+            <div className="flex flex-col gap-md p-lg">
+              {sortedPayments.length === 0 ? (
+                <p className="font-body text-body-sm text-on-surface-muted">
+                  {invoice.status === "VOID"
+                    ? "No payments were recorded before this invoice was voided."
+                    : invoice.status === "DRAFT"
+                      ? "Payments will appear here once this invoice is sent and paid."
+                      : "No payments recorded yet. Share the payment portal link or wait for the client to pay online."}
+                </p>
               ) : (
-                <p className="mt-4 text-sm text-muted-foreground">No activity recorded yet.</p>
+                sortedPayments.map((payment) => {
+                  const netCents = payment.amountCents - payment.refundedCents;
+                  return (
+                    <div
+                      key={payment.id}
+                      className="flex flex-wrap items-center justify-between gap-md rounded border border-border p-md"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-label text-label-md text-on-surface">
+                          {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                        </p>
+                        <p className="mt-xs truncate font-mono text-mono-sm text-on-surface-muted">
+                          {displayDate(payment.paidAt)}
+                          {payment.stripePaymentIntentId
+                            ? ` · ${payment.stripePaymentIntentId}`
+                            : " · Recorded manually"}
+                        </p>
+                        {payment.refundedCents > 0 ? (
+                          <p className="mt-xs font-body text-body-sm text-warning">
+                            Refunded{" "}
+                            <span className="font-mono">
+                              {formatCurrency(payment.refundedCents, invoice.currency)}
+                            </span>
+                          </p>
+                        ) : null}
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 font-mono text-mono-md tabular-nums",
+                          netCents > 0 ? "text-success" : "text-on-surface-muted",
+                        )}
+                      >
+                        {formatCurrency(netCents, invoice.currency)}
+                      </span>
+                    </div>
+                  );
+                })
               )}
-            </section>
+            </div>
           </section>
 
-          <aside className="space-y-5">
-            <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">Balance summary</p>
-              <p className="mt-3 font-display text-3xl font-semibold tabular-nums">
-                {formatCurrency(balanceDueCents, invoice.currency)}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {balanceDueCents === 0 ? "No balance due" : `Due ${displayDate(invoice.dueDate)}`}
-              </p>
-              <dl className="mt-6 space-y-3 border-t border-border pt-5 text-sm">
-                <Summary label="Subtotal" amount={invoice.subtotalCents} currency={invoice.currency} />
-                <Summary label="Tax" amount={invoice.taxCents} currency={invoice.currency} />
-                {invoice.discountCents > 0 ? (
-                  <Summary label="Discount" amount={-invoice.discountCents} currency={invoice.currency} />
-                ) : null}
-                <Summary label="Invoice total" amount={invoice.totalCents} currency={invoice.currency} emphasis />
-                {invoice.amountPaidCents > 0 ? (
-                  <Summary label="Payments" amount={-invoice.amountPaidCents} currency={invoice.currency} />
-                ) : null}
-                {creditTotalCents > 0 ? (
-                  <Summary label="Credits" amount={-creditTotalCents} currency={invoice.currency} />
-                ) : null}
-              </dl>
+          {credits.length > 0 ? (
+            <section className="overflow-hidden rounded-lg border border-border bg-surface">
+              <header className="flex items-center justify-between gap-md border-b border-border px-lg py-lg lg:px-xl">
+                <h2 className="font-headline text-headline-sm text-on-surface">Credit notes</h2>
+                <span className="font-mono text-mono-sm tabular-nums text-on-surface-muted">
+                  −{formatCurrency(creditTotalCents, invoice.currency)}
+                </span>
+              </header>
+              <ul className="divide-y divide-border">
+                {credits.map((credit) => (
+                  <li
+                    key={credit.id}
+                    className="flex items-start justify-between gap-md px-lg py-md lg:px-xl"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-body text-body-sm text-on-surface">{credit.reason}</p>
+                      <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                        {displayDate(credit.createdAt)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface">
+                      −{formatCurrency(credit.amountCents, invoice.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </section>
+          ) : null}
 
-            <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
-              <h2 className="font-display text-lg font-semibold">Delivery</h2>
-              {invoice.isDemo ? (
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  This is sample data. No email or payment reminder has been sent.
-                </p>
-              ) : invoice.status === "DRAFT" ? (
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  This draft has not been finalized or emailed.
-                </p>
-              ) : invoice.emailSentAt ? (
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Emailed to {client.email} on {displayDate(invoice.emailSentAt)}.
-                </p>
-              ) : (
-                <p className="mt-2 text-sm leading-6 text-warning">
-                  The invoice is finalized, but email delivery has not been confirmed.
-                </p>
-              )}
-              <div className="mt-4">
-                <InvoiceDetailActions
-                  invoiceId={invoice.id}
-                  status={invoice.status}
-                  creditableCents={creditableCents}
-                  emailSentAt={invoice.emailSentAt?.toISOString() ?? null}
-                  isDemo={invoice.isDemo}
-                />
-              </div>
-              {workspace?.companyName ? (
-                <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">
-                  Issued by {workspace.companyName}
-                </p>
-              ) : null}
-            </section>
-          </aside>
-        </div>
-      </div>
-    </main>
-  );
-}
+          <section className="overflow-hidden rounded-lg border border-border bg-surface">
+            <header className="border-b border-border px-lg py-lg lg:px-xl">
+              <h2 className="font-headline text-headline-sm text-on-surface">Activity timeline</h2>
+            </header>
+            {sortedActivity.length === 0 ? (
+              <p className="p-lg font-body text-body-sm text-on-surface-muted">
+                No activity recorded yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {sortedActivity.map((entry) => {
+                  const eventType = entry.eventType as ActivityEventType;
+                  const iconConfig = activityIcons[eventType] ?? activityIcons.CREATED;
+                  const Icon = iconConfig.icon;
+                  const metadata = entry.metadataJson;
+                  const detail =
+                    eventType === "CREDIT_NOTE_ISSUED"
+                      ? metadataText(metadata, "reason")
+                      : eventType === "VOIDED"
+                        ? metadataText(metadata, "reason")
+                        : null;
+                  return (
+                    <li key={entry.id} className="flex items-start gap-md p-lg">
+                      <Icon
+                        aria-hidden="true"
+                        className={cn("mt-0.5 size-4 shrink-0", iconConfig.className)}
+                      />
+                      <div className="min-w-0">
+                        <p className="font-body text-body-sm text-on-surface">
+                          <ActivityDescription
+                            entry={{ eventType, metadataJson: metadata }}
+                            currency={invoice.currency}
+                            clientEmail={client.email}
+                          />
+                        </p>
+                        {detail ? (
+                          <p className="mt-xs font-body text-body-sm text-on-surface-secondary">
+                            {detail}
+                          </p>
+                        ) : null}
+                        <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                          {entry.actor === "system" ? "System" : entry.actor} ·{" "}
+                          {displayDateTime(entry.createdAt)}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
-function Summary({
-  label,
-  amount,
-  currency,
-  emphasis = false,
-}: {
-  label: string;
-  amount: number;
-  currency: string;
-  emphasis?: boolean;
-}) {
-  const formatted = formatCurrency(amount, currency);
-
-  return (
-    <div className={`flex items-center justify-between gap-4 ${emphasis ? "border-t border-border pt-3 font-semibold" : ""}`}>
-      <dt className={emphasis ? "text-foreground" : "text-muted-foreground"}>{label}</dt>
-      <dd className="tabular-nums">
-        {formatted}
-      </dd>
-    </div>
+          <section className="rounded-lg border border-border bg-surface p-lg lg:px-xl lg:py-lg">
+            <h2 className="font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
+              Delivery
+            </h2>
+            {invoice.isDemo ? (
+              <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                This is sample data. No email or payment reminder has been sent.
+              </p>
+            ) : invoice.status === "DRAFT" ? (
+              <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                This draft has not been finalized or emailed.
+              </p>
+            ) : invoice.emailSentAt ? (
+              <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                Emailed to <span className="text-on-surface">{client.email}</span> on{" "}
+                {displayDate(invoice.emailSentAt)}.
+              </p>
+            ) : (
+              <>
+                <p className="mt-xs font-body text-body-sm text-warning">
+                  Finalized, but email delivery to {client.email} has not been confirmed.
+                </p>
+                {canManage ? <RetryEmailForm invoiceId={invoice.id} /> : null}
+              </>
+            )}
+            {workspace?.companyName ? (
+              <p className="mt-md border-t border-border pt-md font-body text-body-sm text-on-surface-muted">
+                Issued by {workspace.companyName}
+              </p>
+            ) : null}
+          </section>
+        </aside>
+      </main>
+    </>
   );
 }

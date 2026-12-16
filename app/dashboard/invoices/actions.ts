@@ -57,6 +57,14 @@ const creditNoteSchema = z.object({
   amount: z.string().trim().min(1).max(20),
   reason: z.string().trim().min(1, "Enter a reason for the credit note.").max(1000),
 });
+const voidInvoiceSchema = z.object({
+  invoiceId: z.string().uuid(),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Enter a reason for voiding this invoice.")
+    .max(500, "Keep the void reason under 500 characters."),
+});
 
 class InvoiceActionError extends Error {}
 
@@ -662,5 +670,107 @@ export async function sendBulkInvoiceRemindersAction(
     sent,
     skipped,
     failed,
+  };
+}
+
+export async function voidInvoiceAction(
+  _previousState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await requireDashboardAccess();
+
+  if (user.publicMetadata.role === "viewer") {
+    return { status: "error", message: "Your account has read-only access." };
+  }
+
+  const parsed = voidInvoiceSchema.safeParse({
+    invoiceId: formData.get("invoiceId"),
+    reason: formData.get("reason"),
+  });
+
+  if (!parsed.success) {
+    return { status: "error", message: firstIssue(parsed.error, "Check the void reason.") };
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      const [invoice] = await tx
+        .select()
+        .from(invoices)
+        .where(eq(invoices.id, parsed.data.invoiceId))
+        .for("update")
+        .limit(1);
+
+      if (!invoice) {
+        throw new InvoiceActionError("This invoice no longer exists.");
+      }
+
+      if (invoice.isDemo) {
+        throw new InvoiceActionError("Sample invoices are read-only and cannot be voided.");
+      }
+
+      if (invoice.status === "VOID") {
+        throw new InvoiceActionError("This invoice has already been voided.");
+      }
+
+      if (invoice.status === "PAID") {
+        throw new InvoiceActionError(
+          "Paid invoices cannot be voided. Issue a credit note to adjust a paid invoice.",
+        );
+      }
+
+      const creditRows = await tx
+        .select({ amountCents: creditNotes.amountCents })
+        .from(creditNotes)
+        .where(eq(creditNotes.invoiceId, invoice.id));
+      const creditTotalCents = creditRows.reduce(
+        (total, credit) => total + BigInt(credit.amountCents),
+        BigInt(0),
+      );
+      const remainingCents = Math.max(
+        0,
+        invoice.totalCents - invoice.amountPaidCents - Number(creditTotalCents),
+      );
+
+      await tx
+        .update(invoices)
+        .set({
+          status: "VOID",
+          voidReason: parsed.data.reason,
+          updatedAt: new Date(),
+        })
+        .where(eq(invoices.id, invoice.id));
+
+      await tx.insert(activityLogs).values({
+        invoiceId: invoice.id,
+        actor: actorEmail(user),
+        eventType: "VOIDED",
+        metadataJson: {
+          invoiceNumber: invoice.invoiceNumber,
+          reason: parsed.data.reason,
+          previousStatus: invoice.status,
+          remainingBalanceCents: remainingCents,
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof InvoiceActionError) {
+      return { status: "error", message: error.message };
+    }
+
+    console.error(
+      "Void invoice transaction failed.",
+      error instanceof Error ? error.message : "Unknown database error.",
+    );
+    return { status: "error", message: "Unable to void the invoice. Try again." };
+  }
+
+  revalidatePath(`/dashboard/invoices/${parsed.data.invoiceId}`);
+  revalidatePath("/dashboard/invoices");
+  revalidatePath("/dashboard");
+  return {
+    status: "success",
+    message: "Invoice voided. Payment records and history were preserved.",
+    invoiceId: parsed.data.invoiceId,
   };
 }

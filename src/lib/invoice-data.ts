@@ -8,6 +8,7 @@ import {
   creditNotes,
   invoiceItems,
   invoices,
+  payments,
   workspaceSettings,
 } from "@/db/schema";
 
@@ -28,7 +29,7 @@ export async function getInvoiceDetails(invoiceId: string) {
     return null;
   }
 
-  const [items, credits, activity] = await Promise.all([
+  const [items, credits, activity, paymentRows] = await Promise.all([
     db
       .select()
       .from(invoiceItems)
@@ -44,6 +45,11 @@ export async function getInvoiceDetails(invoiceId: string) {
       .from(activityLogs)
       .where(eq(activityLogs.invoiceId, invoiceId))
       .orderBy(desc(activityLogs.createdAt)),
+    db
+      .select()
+      .from(payments)
+      .where(eq(payments.invoiceId, invoiceId))
+      .orderBy(desc(payments.paidAt)),
   ]);
 
   const creditTotalCents = credits.reduce((total, credit) => total + credit.amountCents, 0);
@@ -53,6 +59,7 @@ export async function getInvoiceDetails(invoiceId: string) {
     items,
     credits,
     activity,
+    payments: paymentRows,
     creditTotalCents,
     balanceDueCents: Math.max(
       0,
