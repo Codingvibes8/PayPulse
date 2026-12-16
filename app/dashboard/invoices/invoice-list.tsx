@@ -263,7 +263,7 @@ export function InvoiceList({
 
   return (
     <>
-      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
+      <header className="sticky top-0 z-20 hidden min-h-16 items-center justify-between gap-lg border-b border-border bg-surface px-lg py-md xl:px-2xl lg:flex">
         <div className="flex min-w-0 items-center gap-md">
           <h1 className="truncate font-headline text-headline-md text-on-surface">Invoices</h1>
           <span className="size-1 shrink-0 rounded-full bg-border-strong" aria-hidden="true" />
@@ -293,7 +293,7 @@ export function InvoiceList({
 
         <div className="flex flex-col gap-md lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div
-            className="inline-flex w-fit flex-wrap items-center gap-xs rounded border border-border bg-surface p-xs"
+            className="scrollbar-subtle flex w-full max-w-full items-center gap-xs overflow-x-auto rounded border border-border bg-surface p-xs lg:w-fit lg:flex-wrap"
             role="tablist"
             aria-label="Filter by status"
           >
@@ -307,7 +307,7 @@ export function InvoiceList({
                   aria-selected={active}
                   onClick={() => updateStatusTab(tab.key)}
                   className={cn(
-                    "rounded-sm px-md py-xs font-label text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                    "shrink-0 whitespace-nowrap rounded-sm px-sm py-sm font-label text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:px-md sm:py-xs",
                     active
                       ? "bg-primary-tint text-on-primary-tint"
                       : "text-on-surface-muted hover:text-on-surface",
@@ -394,7 +394,7 @@ export function InvoiceList({
               <span className="font-mono tabular-nums">{selectedRows.length}</span> invoice
               {selectedRows.length === 1 ? "" : "s"} selected
             </span>
-            <div className="flex flex-wrap items-center gap-sm">
+            <div className="flex w-full flex-wrap items-center gap-sm sm:w-auto">
               {canManage ? (
                 <button
                   type="button"
@@ -779,7 +779,7 @@ export function InvoiceList({
                     <div className="flex items-center justify-between gap-md">
                       <p
                         className={cn(
-                          "font-body text-body-sm",
+                          "min-w-0 font-body text-body-sm",
                           isOverdue ? "text-overdue" : "text-on-surface-muted",
                         )}
                       >

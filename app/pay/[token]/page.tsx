@@ -36,8 +36,8 @@ function formatDate(date: string | Date): string {
 
 function ExpiredPortal() {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-on-surface">
-      <header className="flex items-center justify-between border-b border-border bg-surface px-lg py-md">
+    <div className="flex min-h-dvh flex-col bg-background text-on-surface">
+      <header className="flex items-center justify-between border-b border-border bg-surface px-lg py-md sm:px-2xl">
         <div className="flex items-center gap-sm">
           <span className="flex size-8 shrink-0 items-center justify-center rounded bg-primary text-on-primary">
             <Zap aria-hidden="true" className="size-4" />
@@ -50,8 +50,8 @@ function ExpiredPortal() {
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-lg p-lg">
-        <section className="rounded-lg border border-border bg-surface p-xl text-center">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-lg p-lg sm:p-xl">
+        <section className="rounded-lg border border-border bg-surface p-xl text-center sm:p-2xl">
           <div className="mx-auto mb-md flex size-12 items-center justify-center rounded-full bg-surface-secondary text-on-surface-secondary">
             <LinkOff aria-hidden="true" className="size-6" />
           </div>
@@ -124,9 +124,9 @@ export default async function PublicInvoicePage({
   const supportsBankAccount = invoice.currency === "USD";
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-on-surface">
+    <div className="flex min-h-dvh flex-col bg-background text-on-surface">
       {/* Branded company header */}
-      <header className="flex items-center justify-between gap-md border-b border-border bg-surface px-lg py-md">
+      <header className="flex items-center justify-between gap-md border-b border-border bg-surface px-lg py-md sm:px-2xl">
         <div className="flex min-w-0 items-center gap-sm">
           {workspace.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -154,13 +154,14 @@ export default async function PublicInvoicePage({
           className="inline-flex h-9 shrink-0 items-center gap-xs rounded border border-border bg-surface px-md font-label text-label-sm text-on-surface transition-colors duration-state-change hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           <Download aria-hidden="true" className="size-4" />
-          PDF
+          <span className="sm:hidden">PDF</span>
+          <span className="hidden sm:inline">Download PDF</span>
         </a>
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-lg p-lg">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-lg p-lg sm:p-xl">
         {isPaid ? (
-          <section className="rounded-lg border border-border bg-surface p-xl text-center">
+          <section className="mx-auto w-full max-w-lg rounded-lg border border-border bg-surface p-xl text-center sm:p-2xl">
             <div className="mx-auto mb-md flex size-12 items-center justify-center rounded-full bg-success-tint text-on-success-tint">
               <CheckCircle2 aria-hidden="true" className="size-6" />
             </div>
@@ -198,7 +199,8 @@ export default async function PublicInvoicePage({
             ) : null}
           </section>
         ) : (
-          <>
+          <div className="grid grid-cols-1 items-start gap-lg lg:grid-cols-12 lg:gap-xl">
+            <div className="flex min-w-0 flex-col gap-lg lg:col-span-7">
             {isOverdue ? (
               <div className="flex items-start gap-sm rounded-lg border border-overdue/20 bg-overdue-tint p-md">
                 <CircleAlert
@@ -213,7 +215,7 @@ export default async function PublicInvoicePage({
             ) : null}
 
             {/* Balance summary */}
-            <section className="flex flex-col gap-md rounded-lg border border-border bg-surface p-lg">
+            <section className="flex flex-col gap-md rounded-lg border border-border bg-surface p-lg sm:p-xl">
               <div className="flex flex-wrap items-center justify-between gap-sm">
                 <div className="flex min-w-0 flex-wrap items-center gap-sm">
                   <span className="font-mono text-mono-md text-on-surface">
@@ -244,7 +246,7 @@ export default async function PublicInvoicePage({
                     {client.name}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="min-w-0 text-right">
                   <p className="font-label text-label-sm text-on-surface-muted">Due Date</p>
                   <p
                     className={
@@ -260,7 +262,7 @@ export default async function PublicInvoicePage({
             </section>
 
             {/* Itemized breakdown */}
-            <section className="flex flex-col gap-md rounded-lg border border-border bg-surface p-lg">
+            <section className="flex flex-col gap-md rounded-lg border border-border bg-surface p-lg sm:p-xl">
               <h2 className="font-title text-title-sm text-on-surface">Invoice Summary</h2>
               <div className="flex flex-col gap-sm border-b border-border pb-md">
                 {items.map((item, index) => {
@@ -269,7 +271,7 @@ export default async function PublicInvoicePage({
                   const showUnitBreakdown =
                     Number(item.quantity) !== 1 || item.taxRateBps > 0;
                   return (
-                    <div key={item.id} className="flex justify-between gap-md">
+                    <div key={item.id} className="flex justify-between gap-md sm:gap-lg">
                       <div className="min-w-0">
                         <p className="break-words font-body text-body-sm text-on-surface-muted">
                           {item.description}
@@ -371,9 +373,12 @@ export default async function PublicInvoicePage({
               ) : null}
             </section>
 
+            </div>
+
             {/* Pay now */}
-            <section className="flex flex-col gap-lg rounded-lg border border-border bg-surface p-lg">
-              <div className="flex items-center justify-between gap-md">
+            <div className="min-w-0 lg:sticky lg:top-lg lg:col-span-5">
+            <section className="flex flex-col gap-lg rounded-lg border border-border bg-surface p-lg sm:p-xl">
+              <div className="flex flex-wrap items-center justify-between gap-sm">
                 <h2 className="font-title text-title-md text-on-surface">Pay Now</h2>
                 <span className="inline-flex items-center gap-xs text-on-surface-muted">
                   <Lock aria-hidden="true" className="size-3.5" />
@@ -416,7 +421,8 @@ export default async function PublicInvoicePage({
                 </p>
               )}
             </section>
-          </>
+            </div>
+          </div>
         )}
       </main>
     </div>

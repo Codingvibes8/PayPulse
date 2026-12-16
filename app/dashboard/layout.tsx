@@ -80,9 +80,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen bg-background">
-          <div className="hidden w-sidebar border-r border-border bg-surface lg:block" />
-          <div className="flex-1 p-2xl">
+        <div className="flex min-h-dvh bg-background">
+          <div className="hidden w-sidebar shrink-0 border-r border-border bg-surface lg:block" />
+          <div className="min-w-0 flex-1 p-lg lg:p-2xl">
             <div className="h-8 w-56 animate-pulse rounded bg-surface-secondary" />
             <div className="mt-xl grid gap-lg sm:grid-cols-2 xl:grid-cols-4">
               {[0, 1, 2, 3].map((index) => (

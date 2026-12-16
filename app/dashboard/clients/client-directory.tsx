@@ -59,8 +59,8 @@ export function ClientDirectory({
 
   return (
     <>
-      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
-        <div className="flex items-center gap-md">
+      <header className="sticky top-0 z-20 hidden min-h-16 items-center justify-between gap-lg border-b border-border bg-surface px-lg py-md xl:px-2xl lg:flex">
+        <div className="flex min-w-0 items-center gap-md">
           <h1 className="font-headline text-headline-md text-on-surface">Clients</h1>
           <span className="rounded-pill bg-surface-secondary px-sm py-xs">
             <span className="font-mono text-mono-sm tabular-nums text-on-surface-secondary">
@@ -127,7 +127,7 @@ export function ClientDirectory({
               defaultValue={paymentTerm ?? ""}
               aria-label="Filter by payment terms"
               onChange={(event) => event.currentTarget.form?.requestSubmit()}
-              className="h-10 rounded border border-border bg-surface px-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-10 w-full rounded border border-border bg-surface px-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-auto"
             >
               <option value="">All payment terms</option>
               <option value="NET_7">Net 7</option>
@@ -276,9 +276,10 @@ export function ClientDirectory({
                       </span>
                       <span
                         className={cn(
-                          "shrink-0 font-mono text-mono-md tabular-nums",
+                          "max-w-[60%] shrink-0 truncate text-right font-mono text-mono-md tabular-nums",
                           client.hasOverdue ? "text-overdue" : "text-on-surface",
                         )}
+                        title={client.outstandingDisplay}
                       >
                         {client.outstandingDisplay}
                       </span>
@@ -311,8 +312,8 @@ export function ClientDirectory({
           {selected ? (
             <>
               <div className="flex items-start justify-between gap-md">
-                <div className="min-w-0">
-                  <h2 className="font-headline text-headline-sm text-on-surface">
+                <div className="min-w-0 flex-1">
+                  <h2 className="break-words font-headline text-headline-sm text-on-surface">
                     {selected.name}
                   </h2>
                   <p className="mt-xs break-words font-body text-body-sm text-on-surface-muted">

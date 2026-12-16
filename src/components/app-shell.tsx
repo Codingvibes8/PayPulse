@@ -220,9 +220,9 @@ export function AppShell({
   const mobileTitle = pageTitleForPath(pathname);
 
   return (
-    <div className="min-h-screen bg-background text-foreground lg:flex">
+    <div className="min-h-dvh bg-background text-foreground lg:flex">
       {/* Persistent desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-sidebar shrink-0 border-r border-border bg-surface lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 border-r border-border bg-surface lg:block">
         {sidebarContent}
       </aside>
 

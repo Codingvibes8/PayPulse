@@ -14,7 +14,7 @@ export function InvoiceSetupNotice({
   action: string;
 }) {
   return (
-    <main className="min-h-screen bg-background p-lg text-foreground lg:p-2xl">
+    <main className="bg-background p-lg text-foreground lg:p-2xl">
       <div className="mx-auto w-full max-w-2xl">
         <Link
           href="/dashboard/invoices"
@@ -23,7 +23,7 @@ export function InvoiceSetupNotice({
           <ArrowLeft aria-hidden="true" className="size-4" />
           Invoices
         </Link>
-        <section className="mt-lg rounded-lg border border-border bg-surface p-xl lg:p-3xl">
+        <section className="mt-lg rounded-lg border border-border bg-surface p-lg sm:p-xl lg:p-3xl">
           <p className="font-label text-label-xs uppercase tracking-wider text-primary">
             Setup required
           </p>

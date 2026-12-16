@@ -28,7 +28,7 @@ export function PublicLinkBox({ url }: { url: string }) {
       <button
         type="button"
         onClick={() => void copy()}
-        className="inline-flex h-9 shrink-0 items-center gap-xs rounded border border-border bg-surface px-md font-label text-label-sm text-on-surface transition-colors duration-state-change hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        className="inline-flex h-9 w-full shrink-0 items-center justify-center gap-xs rounded border border-border bg-surface px-md font-label text-label-sm text-on-surface transition-colors duration-state-change hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 sm:w-auto"
       >
         {copied ? (
           <Check aria-hidden="true" className="size-4 text-success" />

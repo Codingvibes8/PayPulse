@@ -90,7 +90,7 @@ export function InvoiceDetailActions({
   const canVoid = canManageLive && !isDraft && !isVoid && !isPaid;
 
   const downloadPdfButton = (
-    <Button asChild variant="outline" className="h-10 px-md">
+    <Button asChild variant="outline" className="h-10 w-full justify-center px-md sm:w-auto">
       <a href={`/api/invoices/${invoiceId}/pdf`}>
         <Download aria-hidden="true" className="size-4" />
         Download PDF
@@ -100,9 +100,13 @@ export function InvoiceDetailActions({
 
   const reminderButton =
     canSendReminder ? (
-      <form action={reminderAction}>
+      <form action={reminderAction} className="w-full sm:w-auto">
         <input type="hidden" name="invoiceId" value={invoiceId} />
-        <Button type="submit" disabled={isReminderPending} className="h-10 px-lg">
+        <Button
+          type="submit"
+          disabled={isReminderPending}
+          className="h-10 w-full justify-center px-lg sm:w-auto"
+        >
           <Send aria-hidden="true" className="size-4" />
           {isReminderPending ? "Sending…" : "Send Reminder"}
         </Button>
@@ -113,7 +117,7 @@ export function InvoiceDetailActions({
     <Button
       type="button"
       variant="outline"
-      className="h-10 px-md"
+      className="h-10 w-full justify-center px-md sm:w-auto"
       onClick={() => setCreditOpen(true)}
     >
       <ReceiptText aria-hidden="true" className="size-4" />
@@ -125,7 +129,7 @@ export function InvoiceDetailActions({
     <Button
       type="button"
       variant="outline"
-      className="h-10 border-border px-md text-danger hover:bg-danger-tint hover:text-danger"
+      className="h-10 w-full justify-center border-border px-md text-danger hover:bg-danger-tint hover:text-danger sm:w-auto"
       onClick={() => setVoidOpen(true)}
     >
       <Ban aria-hidden="true" className="size-4" />
@@ -135,7 +139,7 @@ export function InvoiceDetailActions({
 
   const editDraftButton =
     canManageLive && isDraft ? (
-      <Button asChild className="h-10 px-md">
+      <Button asChild className="h-10 w-full justify-center px-md sm:w-auto">
         <Link href={`/dashboard/invoices/${invoiceId}/edit`}>
           <Pencil aria-hidden="true" className="size-4" />
           Edit draft
@@ -158,8 +162,8 @@ export function InvoiceDetailActions({
 
   return (
     <>
-      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
-        <div className="flex min-w-0 items-center gap-md">
+      <header className="sticky top-0 z-20 hidden min-h-16 flex-wrap items-center justify-between gap-md border-b border-border bg-surface px-lg py-md xl:px-2xl lg:flex">
+        <div className="flex min-w-0 flex-1 items-center gap-md">
           <Link
             href="/dashboard/invoices"
             aria-label="Back to invoices"
@@ -167,18 +171,18 @@ export function InvoiceDetailActions({
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
           </Link>
-          <div className="flex min-w-0 items-center gap-md">
+          <div className="flex min-w-0 flex-wrap items-center gap-sm xl:gap-md">
             <h1 className="shrink-0 font-mono text-mono-lg tabular-nums text-on-surface">
               {invoiceNumber}
             </h1>
             <InvoiceStatusBadge status={status} />
-            <span className="truncate font-body text-body-md text-on-surface-muted">
+            <span className="min-w-0 truncate font-body text-body-md text-on-surface-muted">
               {clientName}
             </span>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-sm">
           {downloadPdfButton}
           {creditButton}
           {reminderButton}
@@ -209,7 +213,7 @@ export function InvoiceDetailActions({
           </div>
         </div>
         {!isDemo || canManage ? (
-          <div className="mt-md flex items-center gap-sm overflow-x-auto pb-xs">
+          <div className="mt-md grid grid-cols-1 items-center gap-sm sm:flex sm:flex-wrap">
             {downloadPdfButton}
             {creditButton}
             {reminderButton}
@@ -217,9 +221,7 @@ export function InvoiceDetailActions({
             {editDraftButton}
           </div>
         ) : (
-          <div className="mt-md flex items-center gap-sm overflow-x-auto pb-xs">
-            {downloadPdfButton}
-          </div>
+          <div className="mt-md flex items-center gap-sm">{downloadPdfButton}</div>
         )}
       </div>
 
@@ -243,7 +245,7 @@ export function InvoiceDetailActions({
       <DialogRoot open={creditOpen} onOpenChange={setCreditOpen}>
         {creditOpen ? (
           <DialogContent className="max-w-lg p-0" aria-describedby="credit-note-description">
-            <div className="flex items-start justify-between gap-md border-b border-border px-xl py-lg">
+            <div className="flex items-start justify-between gap-md border-b border-border px-lg py-lg sm:px-xl">
               <DialogHeader>
                 <DialogTitle>Issue Credit Note</DialogTitle>
                 <DialogDescription id="credit-note-description">
@@ -281,7 +283,7 @@ export function InvoiceDetailActions({
             className="max-w-md p-0"
             aria-describedby="void-invoice-description"
           >
-            <div className="px-xl pb-sm pt-xl">
+            <div className="px-lg pb-sm pt-lg sm:px-xl sm:pt-xl">
               <DialogHeader>
                 <DialogTitle>Void {invoiceNumber}?</DialogTitle>
                 <DialogDescription id="void-invoice-description">
@@ -336,7 +338,7 @@ function CreditNoteForm({
   return (
     <form action={formAction}>
       <input type="hidden" name="invoiceId" value={invoiceId} />
-      <div className="flex flex-col gap-lg px-xl py-xl">
+      <div className="flex flex-col gap-lg px-lg py-lg sm:px-xl sm:py-xl">
         <div className="flex items-start gap-sm rounded border border-warning/20 bg-warning-tint p-md">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
           <p className="font-body text-body-sm text-on-warning-tint">
@@ -413,13 +415,22 @@ function CreditNoteForm({
         ) : null}
       </div>
 
-      <div className="flex items-center justify-end gap-md border-t border-border bg-surface-secondary px-xl py-lg">
+      <div className="flex flex-col-reverse items-stretch gap-sm border-t border-border bg-surface-secondary px-lg py-lg sm:flex-row sm:items-center sm:justify-end sm:gap-md sm:px-xl">
         <DialogClose asChild>
-          <Button type="button" variant="outline" className="bg-surface" disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full bg-surface sm:w-auto"
+            disabled={isPending}
+          >
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={isPending || enteredCents <= 0}>
+        <Button
+          type="submit"
+          className="w-full sm:w-auto"
+          disabled={isPending || enteredCents <= 0}
+        >
           {isPending ? "Issuing…" : "Issue Credit Note"}
         </Button>
       </div>
@@ -449,7 +460,7 @@ function VoidForm({
   return (
     <form action={formAction}>
       <input type="hidden" name="invoiceId" value={invoiceId} />
-      <div className="flex flex-col gap-md px-xl pb-xl">
+      <div className="flex flex-col gap-md px-lg pb-lg sm:px-xl sm:pb-xl">
         <p className="font-body text-body-sm text-on-surface-secondary">
           Voiding cancels the remaining balance due. Existing payment records
           {amountPaidCents > 0 ? (
@@ -484,13 +495,18 @@ function VoidForm({
           </p>
         ) : null}
       </div>
-      <div className="flex items-center justify-end gap-md border-t border-border bg-surface-secondary px-xl py-lg">
+      <div className="flex flex-col-reverse items-stretch gap-sm border-t border-border bg-surface-secondary px-lg py-lg sm:flex-row sm:items-center sm:justify-end sm:gap-md sm:px-xl">
         <DialogClose asChild>
-          <Button type="button" variant="outline" className="bg-surface" disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full bg-surface sm:w-auto"
+            disabled={isPending}
+          >
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" variant="destructive" disabled={isPending}>
+        <Button type="submit" variant="destructive" className="w-full sm:w-auto" disabled={isPending}>
           {isPending ? "Voiding…" : "Void Invoice"}
         </Button>
       </div>

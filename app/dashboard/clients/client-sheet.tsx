@@ -9,11 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetBody,
+  SheetClose,
   SheetCloseButton,
   SheetContent,
   SheetDescription,
@@ -81,8 +83,8 @@ function ClientSheetForm({
       aria-describedby="client-sheet-description"
       className="max-w-md sm:max-w-md"
     >
-      <SheetHeader className="flex flex-row items-center justify-between gap-md space-y-0 px-xl py-lg">
-        <div className="min-w-0">
+      <SheetHeader className="flex flex-row items-center justify-between gap-md space-y-0 px-lg py-lg sm:px-xl">
+        <div className="min-w-0 flex-1">
           <SheetTitle>Client details</SheetTitle>
           <SheetDescription id="client-sheet-description" className="mt-xs">
             {isEditing
@@ -90,9 +92,18 @@ function ClientSheetForm({
               : "Add billing details and payment terms. The client syncs with Stripe on save."}
           </SheetDescription>
         </div>
+        <SheetClose asChild>
+          <button
+            type="button"
+            aria-label="Close"
+            className="flex size-10 shrink-0 items-center justify-center rounded text-on-surface-muted transition-colors duration-state-change hover:bg-surface-secondary hover:text-on-surface"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </SheetClose>
       </SheetHeader>
       <form action={formAction} className="flex min-h-0 flex-1 flex-col">
-        <SheetBody className="space-y-0 flex flex-col gap-lg px-xl py-xl">
+        <SheetBody className="flex flex-col gap-lg space-y-0 px-lg py-lg sm:px-xl sm:py-xl">
           <input type="hidden" name="id" value={client?.id ?? ""} />
           <FormField label="Company name" name="name" required>
             <Input
@@ -185,7 +196,7 @@ function ClientSheetForm({
             </p>
           ) : null}
         </SheetBody>
-        <SheetFooter className="flex-row flex-wrap items-center justify-between gap-md border-t border-border px-xl py-lg">
+        <SheetFooter className="flex-col-reverse items-stretch gap-md border-t border-border px-lg py-lg sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-xl">
           {isEditing && client && !client.isDemo ? (
             <DeleteClientButton
               clientId={client.id}
@@ -193,17 +204,13 @@ function ClientSheetForm({
               onDeleted={onClose}
             />
           ) : (
-            <span />
+            <span className="hidden sm:block" />
           )}
-          <div className="ml-auto flex items-center gap-md">
-            <SheetCloseButton type="button" disabled={isPending} className="h-10 px-lg">
+          <div className="flex items-center gap-md">
+            <SheetCloseButton type="button" disabled={isPending} className="h-10 flex-1 px-lg sm:flex-none">
               Cancel
             </SheetCloseButton>
-            <Button
-              type="submit"
-              disabled={isPending}
-              className="h-10 px-lg"
-            >
+            <Button type="submit" disabled={isPending} className="h-10 flex-1 px-lg sm:flex-none">
               {isPending ? "Saving…" : "Save client"}
             </Button>
           </div>

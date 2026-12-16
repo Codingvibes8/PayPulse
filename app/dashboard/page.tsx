@@ -377,7 +377,7 @@ export default async function DashboardPage() {
             </header>
             <MetricValues
               values={overdueValues}
-              valueClassName="font-mono text-mono-lg text-overdue lg:font-headline lg:text-display-lg"
+              valueClassName="font-mono text-mono-md tabular-nums text-overdue sm:text-mono-lg lg:font-headline lg:text-display-lg"
             />
             <div className="flex flex-wrap items-center gap-xs">
               <span className="font-label text-label-sm text-overdue">
@@ -398,7 +398,7 @@ export default async function DashboardPage() {
             </header>
             <MetricValues
               values={collectedValues}
-              valueClassName="font-mono text-mono-lg text-on-surface lg:font-headline lg:text-display-lg"
+              valueClassName="font-mono text-mono-md tabular-nums text-on-surface sm:text-mono-lg lg:font-headline lg:text-display-lg"
             />
             <p className="hidden font-body text-body-sm text-on-surface-muted sm:block">
               Payments received less refunds recorded this month
@@ -505,7 +505,7 @@ export default async function DashboardPage() {
           </section>
 
           <section className="hidden overflow-hidden rounded-lg border border-border bg-surface md:block xl:col-span-7">
-            <header className="flex items-center justify-between gap-md border-b border-border px-lg py-lg lg:px-xl">
+            <header className="flex flex-wrap items-center justify-between gap-sm border-b border-border px-lg py-lg lg:px-xl">
               <h2 className="font-headline text-headline-sm text-on-surface">
                 Recent invoices
               </h2>
@@ -604,7 +604,7 @@ export default async function DashboardPage() {
           </section>
 
           <section className="overflow-hidden rounded-lg border border-border bg-surface xl:col-span-5">
-            <header className="flex items-center justify-between gap-md border-b border-border px-lg py-lg lg:px-xl">
+            <header className="flex flex-wrap items-center justify-between gap-sm border-b border-border px-lg py-lg lg:px-xl">
               <h2 className="font-headline text-headline-sm text-on-surface">
                 Recent activity
               </h2>

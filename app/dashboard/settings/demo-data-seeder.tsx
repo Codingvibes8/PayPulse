@@ -90,7 +90,7 @@ export function DemoDataSeeder() {
           >
             <form action={formAction}>
               <input type="hidden" name="confirm" value="yes" />
-              <div className="px-xl pb-xl pt-xl">
+              <div className="px-lg pb-lg pt-lg sm:px-xl sm:pb-xl sm:pt-xl">
                 <DialogHeader>
                   <DialogTitle>Reset workspace data?</DialogTitle>
                   <DialogDescription
@@ -102,12 +102,12 @@ export function DemoDataSeeder() {
                   </DialogDescription>
                 </DialogHeader>
               </div>
-              <DialogFooter className="m-0 flex-row items-center justify-end gap-md border-t border-border bg-surface-secondary px-xl py-lg">
+              <DialogFooter className="m-0 flex-col-reverse items-stretch gap-sm border-t border-border bg-surface-secondary px-lg py-lg sm:flex-row sm:items-center sm:justify-end sm:gap-md sm:px-xl">
                 <DialogClose asChild>
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-10 px-lg"
+                    className="h-10 w-full px-lg sm:w-auto"
                     disabled={isPending}
                   >
                     Cancel
@@ -116,7 +116,7 @@ export function DemoDataSeeder() {
                 <Button
                   type="submit"
                   variant="destructive"
-                  className="h-10 px-lg"
+                  className="h-10 w-full px-lg sm:w-auto"
                   disabled={isPending}
                   onClick={() => window.setTimeout(() => setOpen(false), 0)}
                 >

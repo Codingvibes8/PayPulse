@@ -166,7 +166,7 @@ export function InvoiceBuilder({
 
   return (
     <>
-      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
+      <header className="sticky top-0 z-20 hidden min-h-16 items-center justify-between gap-lg border-b border-border bg-surface px-lg py-md xl:px-2xl lg:flex">
         <div className="flex min-w-0 items-center gap-md">
           <Link
             href="/dashboard/invoices"
@@ -277,9 +277,9 @@ export function InvoiceBuilder({
             )}
           />
 
-          <div className="grid grid-cols-1 items-start lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-start xl:grid-cols-12">
             {/* Left editing pane — 7 of 12 columns */}
-            <section className="flex min-w-0 flex-col gap-xl border-b border-border p-lg sm:p-2xl lg:col-span-7 lg:gap-2xl lg:border-b-0 lg:border-r">
+            <section className="flex min-w-0 flex-col gap-xl border-b border-border p-lg sm:p-2xl lg:gap-2xl xl:col-span-7 xl:border-b-0 xl:border-r">
               {state.status !== "idle" ? (
                 <div
                   role={state.status === "error" ? "alert" : "status"}
@@ -451,16 +451,16 @@ export function InvoiceBuilder({
                       type="button"
                       onClick={() => setItems((current) => [...current, newLine()])}
                       disabled={items.length >= 100 || formDisabled}
-                      className="inline-flex h-9 items-center gap-xs rounded border border-border bg-surface px-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-secondary disabled:pointer-events-none disabled:opacity-50"
+                      className="inline-flex h-9 w-full items-center justify-center gap-xs rounded border border-border bg-surface px-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-secondary disabled:pointer-events-none disabled:opacity-50 sm:w-auto"
                     >
                       <Plus aria-hidden="true" className="size-4" />
                       Add line item
                     </button>
                   </div>
 
-                  <div className="overflow-x-auto rounded border border-border">
-                    <table className="w-full min-w-[620px] border-collapse text-left">
-                      <thead className="border-b border-border bg-surface-secondary">
+                  <div className="overflow-x-auto rounded border border-border max-md:overflow-visible max-md:rounded-none max-md:border-0">
+                    <table className="w-full border-collapse text-left max-md:block md:min-w-[620px]">
+                      <thead className="border-b border-border bg-surface-secondary max-md:hidden">
                         <tr>
                           <th scope="col" className="px-md py-sm">
                             <span className="font-label text-label-sm text-on-surface-secondary">
@@ -492,101 +492,115 @@ export function InvoiceBuilder({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody className="divide-y divide-border max-md:flex max-md:flex-col max-md:gap-md max-md:divide-y-0">
                         {items.map((item, index) => {
                           const calculatedItem = calculation.success
                             ? calculation.items[index]
                             : undefined;
                           const lineInputClass =
-                            "h-9 w-full rounded-sm border border-border bg-surface px-sm text-body-sm text-on-surface outline-none transition-colors duration-state-change placeholder:text-on-surface-muted focus:border-primary focus:ring-1 focus:ring-primary/30 disabled:bg-surface-secondary disabled:opacity-70";
+                            "h-10 w-full rounded-sm border border-border bg-surface px-sm text-body-md text-on-surface outline-none transition-colors duration-state-change placeholder:text-on-surface-muted focus:border-primary focus:ring-1 focus:ring-primary/30 disabled:bg-surface-secondary disabled:opacity-70 md:h-9 md:text-body-sm";
                           return (
-                            <tr key={item.id}>
-                              <td className="p-sm">
-                                <label htmlFor={`description-${index}`} className="sr-only">
-                                  Item {index + 1} description
+                            <tr
+                              key={item.id}
+                              className="max-md:grid max-md:grid-cols-2 max-md:gap-sm max-md:rounded-md max-md:border max-md:border-border max-md:bg-surface max-md:p-md"
+                            >
+                              <td className="p-sm max-md:col-span-2 max-md:p-0">
+                                <label htmlFor={`description-${index}`} className="block">
+                                  <span className="mb-xs block font-label text-label-xs text-on-surface-muted md:sr-only">
+                                    Item {index + 1} description
+                                  </span>
+                                  <input
+                                    id={`description-${index}`}
+                                    type="text"
+                                    value={item.description}
+                                    onChange={(event) =>
+                                      updateLine(index, { description: event.target.value })
+                                    }
+                                    maxLength={500}
+                                    placeholder="Service description"
+                                    required
+                                    className={lineInputClass}
+                                  />
                                 </label>
-                                <input
-                                  id={`description-${index}`}
-                                  type="text"
-                                  value={item.description}
-                                  onChange={(event) =>
-                                    updateLine(index, { description: event.target.value })
-                                  }
-                                  maxLength={500}
-                                  placeholder="Service description"
-                                  required
-                                  className={lineInputClass}
-                                />
                               </td>
-                              <td className="p-sm">
-                                <label htmlFor={`quantity-${index}`} className="sr-only">
-                                  Item {index + 1} quantity
+                              <td className="p-sm max-md:p-0">
+                                <label htmlFor={`quantity-${index}`} className="block">
+                                  <span className="mb-xs block font-label text-label-xs text-on-surface-muted md:sr-only">
+                                    Qty
+                                  </span>
+                                  <input
+                                    id={`quantity-${index}`}
+                                    type="number"
+                                    min="0.001"
+                                    step="0.001"
+                                    value={item.quantity}
+                                    onChange={(event) =>
+                                      updateLine(index, { quantity: event.target.value })
+                                    }
+                                    inputMode="decimal"
+                                    required
+                                    className={cn(
+                                      lineInputClass,
+                                      "text-right font-mono text-mono-md tabular-nums md:text-mono-sm",
+                                    )}
+                                  />
                                 </label>
-                                <input
-                                  id={`quantity-${index}`}
-                                  type="number"
-                                  min="0.001"
-                                  step="0.001"
-                                  value={item.quantity}
-                                  onChange={(event) =>
-                                    updateLine(index, { quantity: event.target.value })
-                                  }
-                                  inputMode="decimal"
-                                  required
-                                  className={cn(
-                                    lineInputClass,
-                                    "text-right font-mono text-mono-sm tabular-nums",
-                                  )}
-                                />
                               </td>
-                              <td className="p-sm">
-                                <label htmlFor={`unitPrice-${index}`} className="sr-only">
-                                  Item {index + 1} unit price ({currency})
+                              <td className="p-sm max-md:p-0">
+                                <label htmlFor={`unitPrice-${index}`} className="block">
+                                  <span className="mb-xs block font-label text-label-xs text-on-surface-muted md:sr-only">
+                                    Unit price ({currency})
+                                  </span>
+                                  <input
+                                    id={`unitPrice-${index}`}
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={item.unitPrice}
+                                    onChange={(event) =>
+                                      updateLine(index, { unitPrice: event.target.value })
+                                    }
+                                    inputMode="decimal"
+                                    required
+                                    className={cn(
+                                      lineInputClass,
+                                      "text-right font-mono text-mono-md tabular-nums md:text-mono-sm",
+                                    )}
+                                  />
                                 </label>
-                                <input
-                                  id={`unitPrice-${index}`}
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  value={item.unitPrice}
-                                  onChange={(event) =>
-                                    updateLine(index, { unitPrice: event.target.value })
-                                  }
-                                  inputMode="decimal"
-                                  required
-                                  className={cn(
-                                    lineInputClass,
-                                    "text-right font-mono text-mono-sm tabular-nums",
-                                  )}
-                                />
                               </td>
-                              <td className="p-sm">
-                                <label htmlFor={`taxRate-${index}`} className="sr-only">
-                                  Item {index + 1} tax rate (%)
+                              <td className="p-sm max-md:p-0">
+                                <label htmlFor={`taxRate-${index}`} className="block">
+                                  <span className="mb-xs block font-label text-label-xs text-on-surface-muted md:sr-only">
+                                    Tax %
+                                  </span>
+                                  <input
+                                    id={`taxRate-${index}`}
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    value={item.taxRate}
+                                    onChange={(event) =>
+                                      updateLine(index, { taxRate: event.target.value })
+                                    }
+                                    inputMode="decimal"
+                                    className={cn(
+                                      lineInputClass,
+                                      "text-right font-mono text-mono-md tabular-nums md:text-mono-sm",
+                                    )}
+                                  />
                                 </label>
-                                <input
-                                  id={`taxRate-${index}`}
-                                  type="number"
-                                  min="0"
-                                  max="100"
-                                  step="0.01"
-                                  value={item.taxRate}
-                                  onChange={(event) =>
-                                    updateLine(index, { taxRate: event.target.value })
-                                  }
-                                  inputMode="decimal"
-                                  className={cn(
-                                    lineInputClass,
-                                    "text-right font-mono text-mono-sm tabular-nums",
-                                  )}
-                                />
                               </td>
-                              <td className="whitespace-nowrap px-md py-sm text-right font-mono text-mono-sm tabular-nums text-on-surface">
+                              <td className="whitespace-nowrap px-md py-sm text-right font-mono text-mono-sm tabular-nums text-on-surface max-md:flex max-md:flex-col max-md:items-end max-md:justify-end max-md:px-0 max-md:py-0">
+                                <span className="mb-xs hidden font-label text-label-xs text-on-surface-muted max-md:block">
+                                  Total
+                                </span>
                                 {calculatedItem
                                   ? formatCurrency(calculatedItem.subtotalCents, currency)
                                   : "—"}
                               </td>
-                              <td className="px-sm py-sm text-center">
+                              <td className="px-sm py-sm text-center max-md:col-span-2 max-md:flex max-md:justify-end max-md:border-t max-md:border-border max-md:px-0 max-md:pb-0 max-md:pt-sm">
                                 <button
                                   type="button"
                                   aria-label={`Remove line item ${index + 1}`}
@@ -596,9 +610,10 @@ export function InvoiceBuilder({
                                     )
                                   }
                                   disabled={items.length === 1 || formDisabled}
-                                  className="inline-flex size-8 items-center justify-center rounded text-on-surface-muted transition-colors duration-state-change hover:bg-danger-tint hover:text-danger disabled:pointer-events-none disabled:opacity-40"
+                                  className="inline-flex size-9 items-center justify-center gap-xs rounded border border-border bg-surface px-sm font-label text-label-sm text-on-surface-muted transition-colors duration-state-change hover:bg-danger-tint hover:text-danger disabled:pointer-events-none disabled:opacity-40 md:size-8 md:border-0 md:bg-transparent"
                                 >
                                   <Trash2 aria-hidden="true" className="size-4" />
+                                  <span className="md:hidden">Remove item</span>
                                 </button>
                               </td>
                             </tr>
@@ -696,8 +711,8 @@ export function InvoiceBuilder({
             </section>
 
             {/* Right sticky live preview — 5 of 12 columns */}
-            <aside className="min-w-0 bg-surface-secondary p-lg sm:p-2xl lg:col-span-5 lg:min-h-[calc(100vh-4rem)]">
-              <div className="lg:sticky lg:top-20">
+            <aside className="min-w-0 bg-surface-secondary p-lg sm:p-2xl xl:col-span-5 xl:min-h-[calc(100dvh-4rem)]">
+              <div className="xl:sticky xl:top-20">
                 <div className="mb-md flex items-center justify-between gap-md">
                   <span className="font-label text-label-sm text-on-surface-secondary">
                     Live Invoice Preview
@@ -905,7 +920,7 @@ export function InvoiceBuilder({
       <DialogRoot open={finalizeOpen} onOpenChange={setFinalizeOpen}>
         {finalizeOpen ? (
           <DialogContent className="max-w-md p-0">
-            <div className="flex items-center justify-between border-b border-border px-xl py-lg">
+            <div className="flex items-center justify-between gap-md border-b border-border px-lg py-lg sm:px-xl">
               <DialogHeader>
                 <DialogTitle>Finalize &amp; Send Invoice?</DialogTitle>
                 <DialogDescription className="sr-only">
@@ -922,7 +937,7 @@ export function InvoiceBuilder({
                 </button>
               </DialogClose>
             </div>
-            <div className="px-xl py-xl">
+            <div className="px-lg py-lg sm:px-xl sm:py-xl">
               <p className="font-body text-body-md text-on-surface-secondary">
                 Issuing{" "}
                 <span className="font-mono text-mono-sm text-on-surface">{previewNumber}</span> for{" "}
@@ -943,9 +958,14 @@ export function InvoiceBuilder({
                 </p>
               ) : null}
             </div>
-            <DialogFooter className="m-0 flex-row items-center justify-end gap-md border-t border-border bg-surface-secondary px-xl py-lg">
+            <DialogFooter className="m-0 flex-col-reverse items-stretch gap-sm border-t border-border bg-surface-secondary px-lg py-lg sm:flex-row sm:items-center sm:justify-end sm:gap-md sm:px-xl">
               <DialogClose asChild>
-                <Button type="button" variant="outline" className="bg-surface" disabled={isPending}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full bg-surface sm:w-auto"
+                  disabled={isPending}
+                >
                   Keep as Draft
                 </Button>
               </DialogClose>
@@ -954,6 +974,7 @@ export function InvoiceBuilder({
                 form="invoice-builder-form"
                 name="intent"
                 value="send"
+                className="w-full sm:w-auto"
                 disabled={formDisabled || !calculation.success}
                 onClick={() => window.setTimeout(() => setFinalizeOpen(false), 0)}
               >

@@ -242,7 +242,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
 
   if (!isSupportedCurrency(details.invoice.currency)) {
     return (
-      <main className="min-h-screen bg-background p-lg text-foreground lg:p-2xl">
+      <main className="min-h-[60vh] bg-background p-lg text-foreground lg:p-2xl">
         <div className="mx-auto max-w-2xl rounded-lg border border-border bg-surface p-xl">
           <h1 className="font-headline text-headline-lg text-on-surface">
             Invoice currency is unsupported
@@ -338,7 +338,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
                 ) : null}
               </p>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 text-right max-sm:w-full max-sm:text-left">
               <p className="font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
                 Invoice
               </p>
@@ -358,8 +358,8 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
               <p className="mb-xs font-label text-label-xs uppercase tracking-wider text-on-surface-muted">
                 Bill To
               </p>
-              <p className="font-title text-title-sm text-on-surface">{client.name}</p>
-              <p className="mt-xs whitespace-pre-line font-body text-body-sm text-on-surface-muted">
+              <p className="break-words font-title text-title-sm text-on-surface">{client.name}</p>
+              <p className="mt-xs whitespace-pre-line break-words font-body text-body-sm text-on-surface-muted">
                 {[
                   client.contactName ? `${client.contactName} · ${client.email}` : client.email,
                   client.billingAddress,
@@ -400,9 +400,9 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-left">
-              <thead className="border-y border-border bg-surface-secondary">
+          <div className="overflow-x-auto max-md:overflow-visible">
+            <table className="w-full border-collapse text-left max-md:block md:min-w-[540px]">
+              <thead className="border-y border-border bg-surface-secondary max-md:hidden">
                 <tr>
                   <th scope="col" className="px-md py-sm">
                     <span className="font-label text-label-sm text-on-surface-secondary">
@@ -426,29 +426,39 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border max-md:block">
                 {items.map((item) => {
                   const amount = lineAmounts.get(item.id) ?? { subtotalCents: 0, taxCents: 0 };
                   return (
-                    <tr key={item.id} className="align-top">
-                      <td className="px-md py-md">
-                        <p className="font-body text-body-md text-on-surface">
+                    <tr
+                      key={item.id}
+                      className="align-top max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-md max-md:py-md"
+                    >
+                      <td className="px-md py-md max-md:px-0 max-md:py-0">
+                        <p className="break-words font-body text-body-md text-on-surface">
                           {item.description}
                         </p>
+                        <p className="mt-xs font-mono text-mono-sm text-on-surface-muted md:hidden">
+                          {formatQuantityForDisplay(item.quantity)} ×{" "}
+                          {formatCurrency(item.unitPriceCents, invoice.currency)}
+                          {item.taxRateBps > 0
+                            ? ` · ${(item.taxRateBps / 100).toFixed(2)}% tax`
+                            : ""}
+                        </p>
                         {item.taxRateBps > 0 ? (
-                          <p className="mt-xs font-body text-body-sm text-on-surface-muted">
+                          <p className="mt-xs font-body text-body-sm text-on-surface-muted max-md:hidden">
                             Tax {(item.taxRateBps / 100).toFixed(2)}% ·{" "}
                             {formatCurrency(amount.taxCents, invoice.currency)}
                           </p>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm text-on-surface-muted">
+                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm text-on-surface-muted max-md:hidden">
                         {formatQuantityForDisplay(item.quantity)}
                       </td>
-                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm tabular-nums text-on-surface-muted">
+                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm tabular-nums text-on-surface-muted max-md:hidden">
                         {formatCurrency(item.unitPriceCents, invoice.currency)}
                       </td>
-                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm tabular-nums text-on-surface">
+                      <td className="whitespace-nowrap px-md py-md text-right font-mono text-mono-sm tabular-nums text-on-surface max-md:px-0 max-md:py-0">
                         {formatCurrency(amount.subtotalCents, invoice.currency)}
                       </td>
                     </tr>
@@ -558,7 +568,7 @@ export default async function InvoiceDetailPage({ params }: InvoiceDetailPagePro
                         <p className="font-label text-label-md text-on-surface">
                           {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
                         </p>
-                        <p className="mt-xs truncate font-mono text-mono-sm text-on-surface-muted">
+                        <p className="mt-xs break-all font-mono text-mono-sm text-on-surface-muted sm:truncate">
                           {displayDate(payment.paidAt)}
                           {payment.stripePaymentIntentId
                             ? ` · ${payment.stripePaymentIntentId}`

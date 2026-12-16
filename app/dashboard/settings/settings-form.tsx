@@ -65,7 +65,7 @@ export function SettingsForm({
 
   return (
     <>
-      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-lg border-b border-border bg-surface px-2xl lg:flex">
+      <header className="sticky top-0 z-20 hidden min-h-16 items-center justify-between gap-lg border-b border-border bg-surface px-lg py-md xl:px-2xl lg:flex">
         <div className="flex min-w-0 items-center gap-md">
           <h1 className="truncate font-headline text-headline-md text-on-surface">
             Workspace settings
@@ -92,7 +92,7 @@ export function SettingsForm({
         )}
       </header>
 
-      <main className="flex max-w-4xl flex-col gap-lg p-lg lg:gap-2xl lg:p-2xl">
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-lg p-lg lg:gap-2xl lg:p-2xl">
         {!settings ? (
           <p className="rounded border border-warning/20 bg-warning-tint px-lg py-md font-body text-body-sm text-on-warning-tint">
             Workspace setup is not complete. Save these settings to start creating invoices.
@@ -372,7 +372,7 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex flex-col gap-xs", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-xs", className)}>
       <label htmlFor={name} className="font-label text-label-md text-on-surface">
         {label}
         {required ? <span className="text-danger"> *</span> : null}
@@ -390,8 +390,8 @@ function NotificationRow({
   description: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-lg px-lg py-lg lg:px-xl">
-      <div className="min-w-0">
+    <div className="flex items-start justify-between gap-lg px-lg py-lg lg:px-xl">
+      <div className="min-w-0 flex-1">
         <p className="font-title text-title-sm text-on-surface">{title}</p>
         <p className="mt-xs font-body text-body-sm text-on-surface-muted">{description}</p>
       </div>
@@ -417,7 +417,7 @@ function PaymentMethodRow({
   enabled: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-md rounded border border-border bg-surface-secondary p-md">
+    <div className="flex flex-wrap items-center justify-between gap-md rounded border border-border bg-surface-secondary p-md">
       <div className="flex min-w-0 items-center gap-md">
         <span className="shrink-0 text-on-surface">{icon}</span>
         <span className="font-label text-label-md text-on-surface">{label}</span>
