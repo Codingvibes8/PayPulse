@@ -5,7 +5,13 @@ import { isSupportedCurrency } from "@/lib/invoice-calculations";
 import { InvoiceBuilder } from "../invoice-builder";
 import { InvoiceSetupNotice } from "../invoice-setup-notice";
 
-export default async function NewInvoicePage() {
+type NewInvoicePageProps = {
+  searchParams: Promise<{ clientId?: string | string[] }>;
+};
+
+export default async function NewInvoicePage({ searchParams }: NewInvoicePageProps) {
+  const params = await searchParams;
+  const rawClientId = Array.isArray(params.clientId) ? params.clientId[0] : params.clientId;
   const [settings] = await db.select().from(workspaceSettings).limit(1);
 
   if (!settings) {
@@ -47,5 +53,15 @@ export default async function NewInvoicePage() {
     );
   }
 
-  return <InvoiceBuilder clients={clientRows} settings={settings} />;
+  const initialClientId = clientRows.some((client) => client.id === rawClientId)
+    ? rawClientId
+    : undefined;
+
+  return (
+    <InvoiceBuilder
+      clients={clientRows}
+      settings={settings}
+      initialClientId={initialClientId}
+    />
+  );
 }

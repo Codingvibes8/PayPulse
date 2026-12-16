@@ -31,6 +31,7 @@ type InvoiceBuilderProps = {
   settings: WorkspaceSettings;
   invoice?: Invoice;
   initialItems?: InvoiceItem[];
+  initialClientId?: string;
 };
 
 type EditableLine = InvoiceLineInput & { id: string };
@@ -117,12 +118,14 @@ export function InvoiceBuilder({
   settings,
   invoice,
   initialItems,
+  initialClientId,
 }: InvoiceBuilderProps) {
   const canManage = useCanManageDashboard();
   const [state, formAction, isPending] = useActionState(saveInvoiceAction, initialActionState);
   const today = new Date().toISOString().slice(0, 10);
+  const preferredClientId = invoice?.clientId ?? initialClientId;
   const initialClient =
-    clients.find((client) => client.id === invoice?.clientId) ?? clients[0];
+    clients.find((client) => client.id === preferredClientId) ?? clients[0];
   const [clientId, setClientId] = useState(initialClient?.id ?? "");
   const [terms, setTerms] = useState<Client["paymentTerms"]>(
     initialClient?.paymentTerms ?? "NET_30",

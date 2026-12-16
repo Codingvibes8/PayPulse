@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
+import {
+  useActionState,
+  useCallback,
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,9 +24,17 @@ import {
 } from "@/components/ui/sheet";
 import type { Client } from "@/db/schema";
 import { initialActionState } from "@/lib/action-state";
+import { cn } from "@/lib/utils";
 import { saveClientAction } from "./actions";
+import { DeleteClientButton } from "./delete-client-button";
 
-export function ClientSheet({ client, trigger }: { client?: Client; trigger: ReactElement }) {
+export function ClientSheet({
+  client,
+  trigger,
+}: {
+  client?: Client;
+  trigger: ReactElement;
+}) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const isEditing = Boolean(client);
@@ -33,6 +48,9 @@ export function ClientSheet({ client, trigger }: { client?: Client; trigger: Rea
     </Sheet>
   );
 }
+
+const selectClass =
+  "h-10 w-full rounded border border-border bg-surface px-md font-body text-body-md text-on-surface outline-none transition-colors duration-state-change focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60";
 
 function ClientSheetForm({
   client,
@@ -59,38 +77,34 @@ function ClientSheetForm({
   }, [onClose, router, state.status]);
 
   return (
-    <SheetContent aria-describedby="client-sheet-description">
-      <SheetHeader>
-        <SheetTitle>{isEditing ? "Edit client" : "Add a client"}</SheetTitle>
-        <SheetDescription id="client-sheet-description">
-          Client details are saved to PayPulse and synchronized with Stripe.
-        </SheetDescription>
+    <SheetContent
+      aria-describedby="client-sheet-description"
+      className="max-w-md sm:max-w-md"
+    >
+      <SheetHeader className="flex flex-row items-center justify-between gap-md space-y-0 px-xl py-lg">
+        <div className="min-w-0">
+          <SheetTitle>Client details</SheetTitle>
+          <SheetDescription id="client-sheet-description" className="mt-xs">
+            {isEditing
+              ? "Update billing details and payment terms. Changes sync with Stripe."
+              : "Add billing details and payment terms. The client syncs with Stripe on save."}
+          </SheetDescription>
+        </div>
       </SheetHeader>
       <form action={formAction} className="flex min-h-0 flex-1 flex-col">
-        <SheetBody>
+        <SheetBody className="space-y-0 flex flex-col gap-lg px-xl py-xl">
           <input type="hidden" name="id" value={client?.id ?? ""} />
-          <FormField label="Client name" name="name" required>
+          <FormField label="Company name" name="name" required>
             <Input
               id="name"
               name="name"
               autoComplete="organization"
               defaultValue={client?.name ?? ""}
               maxLength={160}
+              placeholder="Northwind Logistics Inc."
               required
               disabled={isPending}
               autoFocus
-            />
-          </FormField>
-          <FormField label="Email address" name="email" required>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              defaultValue={client?.email ?? ""}
-              maxLength={254}
-              required
-              disabled={isPending}
             />
           </FormField>
           <FormField label="Contact name" name="contactName">
@@ -100,6 +114,20 @@ function ClientSheetForm({
               autoComplete="name"
               defaultValue={client?.contactName ?? ""}
               maxLength={160}
+              placeholder="David Chen"
+              disabled={isPending}
+            />
+          </FormField>
+          <FormField label="Billing email" name="email" required>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              defaultValue={client?.email ?? ""}
+              maxLength={254}
+              placeholder="ap@northwindlogistics.com"
+              required
               disabled={isPending}
             />
           </FormField>
@@ -107,21 +135,24 @@ function ClientSheetForm({
             <textarea
               id="billingAddress"
               name="billingAddress"
-              rows={3}
+              rows={2}
               maxLength={2000}
               defaultValue={client?.billingAddress ?? ""}
+              placeholder="420 Harbor Way, Seattle, WA 98101"
               disabled={isPending}
-              className="flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded border border-border bg-surface p-md font-body text-body-sm text-on-surface outline-none transition-colors duration-state-change placeholder:text-on-surface-muted focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
             />
           </FormField>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-md sm:grid-cols-2">
             <FormField label="Tax ID" name="taxId">
               <Input
                 id="taxId"
                 name="taxId"
                 defaultValue={client?.taxId ?? ""}
                 maxLength={100}
+                placeholder="US-84-2910412"
                 disabled={isPending}
+                className="font-mono text-mono-sm"
               />
             </FormField>
             <FormField label="Payment terms" name="paymentTerms">
@@ -130,7 +161,7 @@ function ClientSheetForm({
                 name="paymentTerms"
                 defaultValue={client?.paymentTerms ?? "NET_30"}
                 disabled={isPending}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className={selectClass}
               >
                 <option value="NET_7">Net 7</option>
                 <option value="NET_15">Net 15</option>
@@ -141,25 +172,41 @@ function ClientSheetForm({
           {state.status !== "idle" ? (
             <p
               role={state.status === "error" ? "alert" : "status"}
-              className={
+              className={cn(
+                "rounded border px-md py-sm font-body text-body-sm",
                 state.status === "error"
-                  ? "text-sm text-destructive"
+                  ? "border-danger/20 bg-danger-tint text-on-danger-tint"
                   : state.status === "warning"
-                    ? "text-sm text-warning"
-                    : "text-sm text-success"
-              }
+                    ? "border-warning/20 bg-warning-tint text-on-warning-tint"
+                    : "border-success/20 bg-success-tint text-on-success-tint",
+              )}
             >
               {state.message}
             </p>
           ) : null}
         </SheetBody>
-        <SheetFooter>
-          <SheetCloseButton type="button" disabled={isPending}>
-            Cancel
-          </SheetCloseButton>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? "Saving…" : isEditing ? "Save changes" : "Create client"}
-          </Button>
+        <SheetFooter className="flex-row flex-wrap items-center justify-between gap-md border-t border-border px-xl py-lg">
+          {isEditing && client && !client.isDemo ? (
+            <DeleteClientButton
+              clientId={client.id}
+              clientName={client.name}
+              onDeleted={onClose}
+            />
+          ) : (
+            <span />
+          )}
+          <div className="ml-auto flex items-center gap-md">
+            <SheetCloseButton type="button" disabled={isPending} className="h-10 px-lg">
+              Cancel
+            </SheetCloseButton>
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="h-10 px-lg"
+            >
+              {isPending ? "Saving…" : "Save client"}
+            </Button>
+          </div>
         </SheetFooter>
       </form>
     </SheetContent>
@@ -178,10 +225,10 @@ function FormField({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-2">
-      <label htmlFor={name} className="text-sm font-medium">
+    <div className="flex flex-col gap-xs">
+      <label htmlFor={name} className="font-label text-label-md text-on-surface">
         {label}
-        {required ? <span className="text-destructive"> *</span> : null}
+        {required ? <span className="text-danger"> *</span> : null}
       </label>
       {children}
     </div>
