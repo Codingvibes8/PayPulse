@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import {
   ArrowRight,
@@ -248,6 +249,7 @@ function ActivityMessage({
 }
 
 export default async function DashboardPage() {
+  await connection();
   const [data, recentInvoices, recentActivity] = await Promise.all([
     getArDashboardData(),
     db
