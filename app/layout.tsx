@@ -1,23 +1,16 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { Outfit, Space_Mono, Work_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const outfit = Outfit({
-  variable: "--font-outfit",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
 });
 
-const workSans = Work_Sans({
-  variable: "--font-work-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const spaceMono = Space_Mono({
-  variable: "--font-space-mono",
-  weight: "400",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
   display: "swap",
 });
@@ -32,23 +25,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <ClerkProvider
       appearance={{
         variables: {
-          colorPrimary: "#293711",
+          colorPrimary: "#4f46e5",
           colorPrimaryForeground: "#ffffff",
-          colorForeground: "#1a1c1a",
-          colorMutedForeground: "#76786d",
-          colorMuted: "#f3f4f0",
+          colorForeground: "#111827",
+          colorMutedForeground: "#64748b",
+          colorMuted: "#f1f5f9",
           colorBackground: "#ffffff",
           colorInput: "#ffffff",
-          colorInputForeground: "#1a1c1a",
-          colorNeutral: "#1a1c1a",
-          colorDanger: "#ba1a1a",
-          colorRing: "#3f4e26",
+          colorInputForeground: "#111827",
+          colorNeutral: "#111827",
+          colorDanger: "#dc2626",
+          colorRing: "#4f46e5",
           borderRadius: "8px",
-          fontFamily: "var(--font-work-sans), ui-sans-serif, system-ui, sans-serif",
+          fontFamily: "var(--font-inter), ui-sans-serif, system-ui, sans-serif",
         },
       }}
     >
-      <html lang="en" className={`${outfit.variable} ${workSans.variable} ${spaceMono.variable} h-full antialiased`}>
+      <html
+        lang="en"
+        className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      >
         <body className="flex min-h-full flex-col bg-background text-foreground">
           {children}
         </body>
