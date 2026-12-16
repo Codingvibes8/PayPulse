@@ -1,51 +1,78 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import Link from "next/link";
-import { FileText, LayoutDashboard, Settings2, Users } from "lucide-react";
+import { desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { clients, invoices, workspaceSettings } from "@/db/schema";
+import { AppShell, type SearchClient, type SearchInvoice } from "@/components/app-shell";
 import { DashboardPermissionsProvider } from "@/components/dashboard-permissions";
 import { requireDashboardAccess } from "@/lib/auth";
+
+function initialsFor(name: string, email: string) {
+  const parts = name
+    .replace(/[^a-zA-Z\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1 && parts[0].length >= 2) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return email.slice(0, 2).toUpperCase();
+}
 
 async function ProtectedDashboard({ children }: { children: ReactNode }) {
   const user = await requireDashboardAccess();
   const canManage = user.publicMetadata.role !== "viewer";
 
+  const [settingsRows, clientRows, invoiceRows] = await Promise.all([
+    db
+      .select({ companyName: workspaceSettings.companyName })
+      .from(workspaceSettings)
+      .limit(1),
+    db
+      .select({ id: clients.id, name: clients.name, email: clients.email })
+      .from(clients)
+      .orderBy(clients.name),
+    db
+      .select({
+        id: invoices.id,
+        invoiceNumber: invoices.invoiceNumber,
+        status: invoices.status,
+        clientName: clients.name,
+      })
+      .from(invoices)
+      .innerJoin(clients, eq(invoices.clientId, clients.id))
+      .orderBy(desc(invoices.createdAt)),
+  ]);
+
+  const fullName =
+    [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+    user.primaryEmailAddress?.emailAddress ||
+    "Workspace member";
+  const email = user.primaryEmailAddress?.emailAddress ?? "";
+
+  const searchClients: SearchClient[] = clientRows;
+  const searchInvoices: SearchInvoice[] = invoiceRows;
+
   return (
-    <div className="min-h-screen bg-background text-foreground md:flex">
-      <aside className="border-b border-border bg-surface-container-low md:min-h-screen md:w-60 md:flex-none md:border-r md:border-b-0">
-        <div className="flex items-center justify-between px-5 py-4 md:block md:py-7">
-          <Link href="/dashboard" className="font-display text-xl font-semibold tracking-tight">
-            PayPulse
-          </Link>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground md:mt-1 md:block">
-            Receivables
-          </span>
-        </div>
-        <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:px-3">
-          <Link href="/dashboard" className="flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-            <LayoutDashboard aria-hidden="true" className="size-4" />
-            Overview
-          </Link>
-          <Link href="/dashboard/invoices" className="flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-            <FileText aria-hidden="true" className="size-4" />
-            Invoices
-          </Link>
-          <Link href="/dashboard/clients" className="flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-            <Users aria-hidden="true" className="size-4" />
-            Clients
-          </Link>
-          <Link href="/dashboard/settings" className="flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-            <Settings2 aria-hidden="true" className="size-4" />
-            Settings
-          </Link>
-        </nav>
-        <p className="hidden px-6 pt-5 text-xs text-muted-foreground md:block">
-          {canManage ? "Workspace admin" : "Read-only access"}
-        </p>
-      </aside>
-      <DashboardPermissionsProvider canManage={canManage}>
-        <div className="min-w-0 flex-1">{children}</div>
-      </DashboardPermissionsProvider>
-    </div>
+    <DashboardPermissionsProvider canManage={canManage}>
+      <AppShell
+        user={{
+          name: fullName,
+          email,
+          initials: initialsFor(fullName, email),
+          role: canManage ? "Admin" : "Viewer",
+        }}
+        companyName={settingsRows[0]?.companyName ?? "Workspace"}
+        invoiceCount={invoiceRows.length}
+        clients={searchClients}
+        invoices={searchInvoices}
+        canManage={canManage}
+      >
+        {children}
+      </AppShell>
+    </DashboardPermissionsProvider>
   );
 }
 
@@ -53,9 +80,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-background px-6 py-12 sm:px-10">
-          <div className="mx-auto h-8 w-56 animate-pulse rounded bg-muted" />
-        </main>
+        <div className="flex min-h-screen bg-background">
+          <div className="hidden w-sidebar border-r border-border bg-surface lg:block" />
+          <div className="flex-1 p-2xl">
+            <div className="h-8 w-56 animate-pulse rounded bg-surface-secondary" />
+            <div className="mt-xl grid gap-lg sm:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((index) => (
+                <div
+                  key={index}
+                  className="h-36 animate-pulse rounded-lg border border-border bg-surface"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
       }
     >
       <ProtectedDashboard>{children}</ProtectedDashboard>
