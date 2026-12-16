@@ -86,7 +86,7 @@ export async function getPublicInvoiceDetails(publicToken: string) {
     return null;
   }
 
-  const [items, credits] = await Promise.all([
+  const [items, credits, paymentRows] = await Promise.all([
     db
       .select()
       .from(invoiceItems)
@@ -97,6 +97,11 @@ export async function getPublicInvoiceDetails(publicToken: string) {
       .from(creditNotes)
       .where(eq(creditNotes.invoiceId, joined.invoice.id))
       .orderBy(desc(creditNotes.createdAt)),
+    db
+      .select()
+      .from(payments)
+      .where(eq(payments.invoiceId, joined.invoice.id))
+      .orderBy(desc(payments.paidAt)),
   ]);
   const creditTotalCents = credits.reduce((total, credit) => total + credit.amountCents, 0);
 
@@ -104,6 +109,7 @@ export async function getPublicInvoiceDetails(publicToken: string) {
     ...joined,
     items,
     credits,
+    payments: paymentRows,
     creditTotalCents,
     balanceDueCents: Math.max(
       0,
